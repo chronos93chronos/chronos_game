@@ -19,6 +19,69 @@ const ctx = canvas.getContext('2d');
 const previewCanvas = document.getElementById('previewCanvas');
 const previewCtx = previewCanvas.getContext('2d');
 
+// --- MÚSICA POR ESCENARIO (CARPETA audio/) Y SONIDOS DE ROUND (CARPETA sonidos_rounds/) ---
+const STAGE_MUSIC = {
+  core: 'audio/stage_core.mp3',
+  neon: 'audio/stage_neon.mp3',
+  solar: 'audio/stage_solar.mp3',
+  abyss: 'audio/stage_abyss.mp3'
+};
+
+const ROUND_AUDIO = {
+  1: { src: 'sonidos_rounds/ROUND_1.mp3', durationMs: 3000 },
+  2: { src: 'sonidos_rounds/ROUND_2.mp3', durationMs: 3000 },
+  3: { src: 'sonidos_rounds/FINAL_ROUND.mp3', durationMs: 2000 }
+};
+
+let bgMusic = null;
+let currentMusicStage = null;
+let activeRoundAudio = null;
+
+function playStageMusic(stageId) {
+  stopStageMusic();
+  if (!soundEnabled) return;
+
+  const src = STAGE_MUSIC[stageId];
+  if (!src) return;
+
+  currentMusicStage = stageId;
+  bgMusic = new Audio(src);
+  bgMusic.loop = true;
+  bgMusic.volume = 0.24;
+  bgMusic.preload = 'none';
+  bgMusic.play().catch(() => {});
+}
+
+function stopStageMusic() {
+  if (bgMusic) {
+    bgMusic.pause();
+    bgMusic.currentTime = 0;
+    bgMusic = null;
+  }
+  currentMusicStage = null;
+}
+
+function stopRoundAudio() {
+  if (activeRoundAudio) {
+    activeRoundAudio.pause();
+    activeRoundAudio.currentTime = 0;
+    activeRoundAudio = null;
+  }
+}
+
+function playRoundAudio(roundNum) {
+  stopRoundAudio();
+  if (!soundEnabled) return;
+
+  const cfg = ROUND_AUDIO[roundNum];
+  if (!cfg || !cfg.src) return;
+
+  const sfx = new Audio(cfg.src);
+  sfx.volume = 0.72;
+  activeRoundAudio = sfx;
+  sfx.play().catch(() => {});
+}
+
 // --- MOTOR DE SONIDO DE PELEA (WEB AUDIO API) ---
 let soundEnabled = true;
 let audioCtx = null;
@@ -140,7 +203,13 @@ function playSfx(type) {
 function toggleSound() {
   soundEnabled = !soundEnabled;
   document.getElementById('btn-sound').textContent = `🔊 Audio: ${soundEnabled ? 'ON' : 'OFF'}`;
-  if (soundEnabled) ensureAudio();
+  if (soundEnabled) {
+    ensureAudio();
+    if (gameRunning && selectedStage) playStageMusic(selectedStage);
+  } else {
+    stopStageMusic();
+    stopRoundAudio();
+  }
 }
 
 // --- ROSTER DE 4 PERSONAJES CON 5 COMBOS + 2 PODERES + 1 MEGA ---
@@ -581,7 +650,6 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
     targetCtx.fill();
   }
 
-  // Caída del personaje perdedor al suelo
   if (isKnockedDown) {
     const groundY = options.groundY || (y + h);
     targetCtx.translate(x + w / 2, groundY - 12);
@@ -616,7 +684,6 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
   targetCtx.fillStyle = char.accent;
   targetCtx.fillRect(x + 12, bodyY + 28, w - 24, 5);
 
-  // Brazo elevado en pose de victoria
   if (isVictoryPose) {
     targetCtx.fillStyle = char.accent;
     const armX = facing === 1 ? x + w - 14 : x + 2;
@@ -1014,7 +1081,7 @@ function pushMyOnlineState() {
 // --- VARIABLES DEL MOTOR Y RONDAS ---
 const GRAVITY = 0.75;
 const GROUND_Y = 410;
-const MEGA_MIN_ENERGY = 70; // Mínimo 70% de energía para Mega Ataque
+const MEGA_MIN_ENERGY = 70;
 
 let gameMode = 'cpu';
 let dummyBehavior = 'idle';
@@ -1166,7 +1233,6 @@ class Fighter {
     if (!roundActive && !forceRemote) return;
     if (!forceRemote && (this.attackCooldown > 0 || this.hitstun > 0 || this.isBlocking)) return;
 
-    // Mega Ataque: requiere mínimo 70% de energía
     if (type === 'mega') {
       if (!forceRemote && this.energy < MEGA_MIN_ENERGY) return;
       this.energy = Math.max(0, this.energy - MEGA_MIN_ENERGY);
@@ -1184,7 +1250,6 @@ class Fighter {
       return;
     }
 
-    // Poder Especial 1 (Proyectil / Onda de energía)
     if (type === 'sp1') {
       if (!forceRemote && this.energy < 25) return;
       if (!forceRemote) this.energy = Math.max(0, this.energy - 25);
@@ -1201,7 +1266,6 @@ class Fighter {
       return;
     }
 
-    // Poder Especial 2 (Emboscada / Ráfaga especial)
     if (type === 'sp2') {
       if (!forceRemote && this.energy < 40) return;
       if (!forceRemote) this.energy = Math.max(0, this.energy - 40);
@@ -1219,7 +1283,6 @@ class Fighter {
       return;
     }
 
-    // Patada (normal, agachada o en salto)
     if (type === 'kick') {
       const moveTag = !this.isGrounded ? 'jumpKick' : (this.isCrouching ? 'crouchKick' : 'kick');
       this.recordMove(moveTag);
@@ -1235,7 +1298,6 @@ class Fighter {
       return;
     }
 
-    // Golpe ligero o fuerte
     this.attackBox.active = true;
     this.attackBox.hasHit = false;
 
@@ -1608,18 +1670,22 @@ function initRound(roundNum) {
     return;
   }
 
+  const cfg = ROUND_AUDIO[roundNum] || { durationMs: 1100 };
   const label = roundNum === 3 ? 'FINAL ROUND' : `ROUND ${roundNum}`;
-  showBanner(label, 1100);
+  showBanner(label, cfg.durationMs);
+  playRoundAudio(roundNum);
+
   setTimeout(() => {
     if (!gameRunning) return;
     showBanner('FIGHT!', 650);
     roundActive = true;
-  }, 1150);
+  }, cfg.durationMs + 50);
 }
 
 function handleRoundEnd() {
   if (!roundActive) return;
   roundActive = false;
+  stopRoundAudio();
   playSfx('ko');
 
   const p1Ratio = p1.hp / p1.maxHp;
@@ -1648,6 +1714,7 @@ function handleRoundEnd() {
 
 // --- FLUJO DEL JUEGO ---
 function startGame(mode) {
+  ensureAudio();
   gameMode = mode;
   p1RoundWins = 0;
   p2RoundWins = 0;
@@ -1668,6 +1735,7 @@ function startGame(mode) {
   p1 = null;
   p2 = null;
   gameRunning = true;
+  playStageMusic(selectedStage);
   initRound(1);
 
   if (mode === 'online') setupOnlineSync();
@@ -1693,6 +1761,8 @@ function toggleHitboxes() {
 async function endMatch() {
   roundActive = false;
   matchEndedVisual = true;
+  stopRoundAudio();
+  if (bgMusic) bgMusic.volume = 0.08;
   clearInterval(timerInterval);
 
   if (onlineRoomRef) {
@@ -1702,6 +1772,7 @@ async function endMatch() {
   }
 
   if (gameMode === 'training') {
+    stopStageMusic();
     returnToMenu();
     return;
   }
@@ -1740,6 +1811,7 @@ async function endMatch() {
   }
 
   setTimeout(() => {
+    stopStageMusic();
     gameRunning = false;
     cancelAnimationFrame(animationId);
     document.getElementById('result-screen').classList.remove('hidden');
@@ -1748,6 +1820,8 @@ async function endMatch() {
 
 function returnToMenu() {
   stopPreviewLoop();
+  stopStageMusic();
+  stopRoundAudio();
   gameRunning = false;
   roundActive = false;
   matchEndedVisual = false;
