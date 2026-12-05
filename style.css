@@ -40,29 +40,34 @@ html, body {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(13, 17, 23, 0.92);
+  background: rgba(13, 17, 23, 0.94);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   z-index: 100;
-  gap: 15px;
+  gap: 12px;
+  padding: 15px;
 }
 
 h1 {
-  font-size: 2.5rem;
+  font-size: 2.1rem;
   letter-spacing: 3px;
   background: linear-gradient(90deg, #00f2fe, #4facfe);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
+.subtext { color: #8b949e; font-size: 0.9rem; text-align: center; }
+
 .player-card {
   background: #161b22;
   border: 1px solid #30363d;
   padding: 10px 20px;
-  border-radius: 10px;
+  border-radius: 12px;
   text-align: center;
+  width: 90%;
+  max-width: 420px;
 }
 
 .badge {
@@ -71,15 +76,43 @@ h1 {
   color: #fff;
   font-weight: bold;
   font-size: 0.85rem;
-  padding: 3px 10px;
+  padding: 3px 12px;
   border-radius: 20px;
   margin-bottom: 5px;
+}
+
+.auth-row {
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-google {
+  background: #1f6feb;
+  border-color: #388bfd;
+  padding: 8px 16px;
+  font-size: 0.9rem;
+}
+
+.btn-small {
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  background: #21262d;
+}
+
+.btn-leaderboard {
+  padding: 9px 18px;
+  font-size: 0.88rem;
+  background: #161b22;
+  border-color: #eab308;
+  color: #eab308;
 }
 
 .menu-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
   width: 90%;
   max-width: 500px;
 }
@@ -88,15 +121,66 @@ button {
   background: #21262d;
   color: #fff;
   border: 1px solid #30363d;
-  padding: 14px;
+  padding: 12px;
   border-radius: 10px;
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: bold;
   cursor: pointer;
 }
 
 button:active { background: #388bfd; }
-.btn-disabled { opacity: 0.5; }
+
+/* Modales Online y Ranking */
+.online-box, .leaderboard-box {
+  background: #161b22;
+  border: 1px solid #30363d;
+  padding: 16px;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+
+.online-box hr { border: 0; border-top: 1px solid #30363d; margin: 4px 0; }
+
+.code-box {
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 6px;
+  color: #00f2fe;
+  background: #0d1117;
+  padding: 6px;
+  border-radius: 8px;
+  margin: 6px 0;
+}
+
+.waiting-text { font-size: 0.85rem; color: #eab308; }
+
+.join-row { display: flex; gap: 8px; }
+.join-row input {
+  flex: 1;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  color: #fff;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.leaderboard-box { max-height: 55dvh; overflow-y: auto; text-align: left; font-size: 0.88rem; }
+.lb-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-bottom: 1px solid #21262d;
+}
 
 /* Contenedor de juego y Canvas */
 #game-container {

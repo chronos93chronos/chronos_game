@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Arena 2D - Prototipo</title>
+  <title>Chronos Arena 2D</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,26 +19,63 @@
 
   <!-- Menú Principal -->
   <div id="menu-screen" class="overlay">
-    <h1>ARENA 2D</h1>
+    <h1>CHRONOS ARENA 2D</h1>
+
     <div class="player-card">
       <span id="player-rank" class="badge">BRONCE • 850 ELO</span>
-      <p id="player-name">Jugador Invitado (Listo para Gmail)</p>
+      <p id="player-name">Modo Invitado</p>
+      <div class="auth-row">
+        <button id="btn-login" class="btn-google" onclick="loginWithGoogle()">🔑 Entrar con Gmail</button>
+        <button id="btn-logout" class="btn-small hidden" onclick="logoutGoogle()">Cerrar sesión</button>
+      </div>
     </div>
 
     <div class="menu-buttons">
       <button onclick="startGame('training')">🥋 Entrenamiento</button>
       <button onclick="startGame('cpu')">🤖 Pelea VS CPU</button>
       <button onclick="startGame('ranked')">🏆 Ranking (ELO)</button>
-      <button class="btn-disabled" onclick="alert('Se activará en el Paso 2 al conectar Firebase')">⚔️ 1 VS 1 Online (Paso 2)</button>
+      <button onclick="openOnlineModal()">⚔️ 1 VS 1 Online</button>
     </div>
+
+    <button class="btn-leaderboard" onclick="openLeaderboard()">📊 Ver Tabla Top 10 Global</button>
+  </div>
+
+  <!-- Modal 1 VS 1 Online -->
+  <div id="online-modal" class="overlay hidden">
+    <h2>⚔️ SALA PRIVADA 1 VS 1</h2>
+    <p class="subtext">Crea una sala o ingresa el código de 4 letras de tu rival</p>
+
+    <div class="online-box">
+      <button onclick="createOnlineRoom()">➕ Crear Sala Nueva</button>
+      <div id="room-created-info" class="hidden">
+        <p>Comparte este código:</p>
+        <div id="room-code-display" class="code-box">----</div>
+        <p class="waiting-text">Esperando rival...</p>
+      </div>
+
+      <hr>
+
+      <div class="join-row">
+        <input type="text" id="join-code-input" maxlength="4" placeholder="CÓDIGO">
+        <button onclick="joinOnlineRoom()">Unirse</button>
+      </div>
+    </div>
+
+    <button class="btn-small" onclick="closeOnlineModal()">✖ Cancelar</button>
+  </div>
+
+  <!-- Modal Tabla de Ranking -->
+  <div id="leaderboard-modal" class="overlay hidden">
+    <h2>🏆 TOP 10 GLOBAL</h2>
+    <div id="leaderboard-list" class="leaderboard-box">Cargando...</div>
+    <button class="btn-small" onclick="closeLeaderboard()">✖ Cerrar</button>
   </div>
 
   <!-- Pantalla de Juego -->
   <div id="game-container" class="hidden">
-    <!-- HUD Superior -->
     <div id="hud">
       <div class="bar-group">
-        <div class="player-info">TÚ <span id="hud-rank"></span></div>
+        <div class="player-info"><span id="p1-label">TÚ</span> <span id="hud-rank"></span></div>
         <div class="health-bar"><div id="p1-health" class="health-fill"></div></div>
       </div>
       <div id="timer">60</div>
@@ -48,24 +85,21 @@
       </div>
     </div>
 
-    <!-- Botones de utilidad en partida -->
     <div id="top-controls">
       <button onclick="toggleFullscreen()" id="btn-fullscreen">⛶ Fullscreen</button>
       <button onclick="toggleHitboxes()" id="btn-hitbox">👁️ Hitboxes: ON</button>
       <button onclick="returnToMenu()">✖ Salir</button>
     </div>
 
-    <!-- Panel extra solo para Entrenamiento -->
     <div id="training-controls" class="hidden">
       <button onclick="setDummyMode('idle')">Dummy: Quieto</button>
       <button onclick="setDummyMode('block')">Dummy: Bloqueo</button>
       <button onclick="setDummyMode('jump')">Dummy: Saltar</button>
     </div>
 
-    <!-- Canvas del Juego -->
     <canvas id="gameCanvas" width="854" height="480"></canvas>
 
-    <!-- Controles Táctiles para Celular -->
+    <!-- Controles Táctiles -->
     <div id="touch-controls">
       <div class="dpad">
         <button id="btn-left" class="touch-btn">◀</button>
@@ -86,6 +120,12 @@
       <button onclick="returnToMenu()">Volver al Menú</button>
     </div>
   </div>
+
+  <!-- Firebase SDKs (Compat para uso directo sin bundler en GitHub Pages) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
   <script src="game.js"></script>
 </body>
