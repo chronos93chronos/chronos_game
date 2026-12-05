@@ -2,7 +2,9 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Arena 2D - Prototipo</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -48,6 +50,7 @@
 
     <!-- Botones de utilidad en partida -->
     <div id="top-controls">
+      <button onclick="toggleFullscreen()" id="btn-fullscreen">⛶ Fullscreen</button>
       <button onclick="toggleHitboxes()" id="btn-hitbox">👁️ Hitboxes: ON</button>
       <button onclick="returnToMenu()">✖ Salir</button>
     </div>

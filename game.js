@@ -196,20 +196,31 @@ bindTouch('btn-heavy', () => p1 && p1.attack('heavy'));
 bindTouch('btn-block', () => { if (p1) p1.isBlocking = true; }, () => { if (p1) p1.isBlocking = false; });
 
 window.addEventListener('keydown', (e) => {
-  if (!p1) return;
-  if (e.key === 'a' || e.key === 'ArrowLeft') keys.left = true;
-  if (e.key === 'd' || e.key === 'ArrowRight') keys.right = true;
-  if (e.key === 'w' || e.key === 'ArrowUp') p1.jump();
-  if (e.key === 'j') p1.attack('light');
-  if (e.key === 'k') p1.attack('heavy');
-  if (e.key === 's' || e.key === 'ArrowDown') p1.isBlocking = true;
+  if (!p1 || !gameRunning) return;
+  const k = e.key.toLowerCase();
+
+  if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
+  if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+  if (k === 'w' || e.key === 'ArrowUp') p1.jump();
+  if (k === 's' || e.key === 'ArrowDown' || k === 'l' || k === 'c') p1.isBlocking = true;
+
+  // Ataques desde teclado sin necesidad de mouse
+  if (k === 'j' || k === 'z' || e.key === 'Enter') {
+    e.preventDefault();
+    p1.attack('light');
+  }
+  if (k === 'k' || k === 'x' || e.key === 'Shift') {
+    e.preventDefault();
+    p1.attack('heavy');
+  }
 });
 
 window.addEventListener('keyup', (e) => {
   if (!p1) return;
-  if (e.key === 'a' || e.key === 'ArrowLeft') keys.left = false;
-  if (e.key === 'd' || e.key === 'ArrowRight') keys.right = false;
-  if (e.key === 's' || e.key === 'ArrowDown') p1.isBlocking = false;
+  const k = e.key.toLowerCase();
+  if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
+  if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+  if (k === 's' || e.key === 'ArrowDown' || k === 'l' || k === 'c') p1.isBlocking = false;
 });
 
 // --- INTELIGENCIA ARTIFICIAL (CPU Y DUMMY) ---
@@ -217,14 +228,13 @@ function updateAI() {
   if (gameMode === 'training') {
     p2.isBlocking = dummyBehavior === 'block';
     if (dummyBehavior === 'jump' && p2.isGrounded) p2.jump();
-    if (p2.hp < 30) p2.hp = 100; // Regeneración automática en entrenamiento
+    if (p2.hp < 30) p2.hp = 100;
     return;
   }
 
   const dist = Math.abs(p1.x - p2.x);
   if (p2.hitstun > 0) return;
 
-  // Reacción defensiva
   if (p1.attackBox.active && dist < 110 && Math.random() < 0.35) {
     p2.isBlocking = true;
     return;
@@ -232,7 +242,6 @@ function updateAI() {
     p2.isBlocking = false;
   }
 
-  // Persecución y ataque
   if (dist > 85) {
     p2.vx = p1.x > p2.x ? 4.5 : -4.5;
   } else if (Math.random() < 0.06) {
@@ -259,6 +268,24 @@ function checkCombatCollisions() {
       }
     }
   });
+}
+
+// --- PANTALLA COMPLETA EN CELULAR / PC ---
+function toggleFullscreen() {
+  const elem = document.documentElement;
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    if (elem.requestFullscreen) {
+      elem.requestFullscreen().catch(() => {});
+    } else if (elem.webkitRequestFullscreen) {
+      elem.webkitRequestFullscreen();
+    }
+  } else {
+    if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  }
 }
 
 // --- FLUJO DEL JUEGO ---
