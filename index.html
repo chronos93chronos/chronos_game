@@ -24,7 +24,7 @@
     <header class="hero-header">
       <span class="hero-tag">ARCADE COMPETITIVO • 2D</span>
       <h1>CHRONOS ARENA</h1>
-      <p class="hero-subtitle">COMBOS • DASH • SÚPER ATAQUE • 1V1 ONLINE</p>
+      <p class="hero-subtitle">8-WAY • PATADAS • 5 COMBOS • PODERES & MEGA • 1V1 ONLINE</p>
     </header>
 
     <div class="player-card">
@@ -200,7 +200,10 @@
           <span class="round-dots" id="p1-rounds"><i class="dot"></i><i class="dot"></i></span>
         </div>
         <div class="health-bar"><div id="p1-health" class="health-fill"></div></div>
-        <div class="energy-bar"><div id="p1-energy" class="energy-fill"></div></div>
+        <div class="energy-bar">
+          <div id="p1-energy" class="energy-fill"></div>
+          <span class="mega-threshold-mark"></span>
+        </div>
       </div>
 
       <div id="timer">60</div>
@@ -211,7 +214,10 @@
           <span id="p2-name">CPU</span>
         </div>
         <div class="health-bar"><div id="p2-health" class="health-fill enemy"></div></div>
-        <div class="energy-bar"><div id="p2-energy" class="energy-fill enemy"></div></div>
+        <div class="energy-bar">
+          <div id="p2-energy" class="energy-fill enemy"></div>
+          <span class="mega-threshold-mark"></span>
+        </div>
       </div>
     </div>
 
@@ -220,6 +226,7 @@
     <div id="combo-p2" class="combo-tag right hidden">2 HITS!</div>
 
     <div id="top-controls">
+      <button onclick="toggleSound()" id="btn-sound">🔊 Audio: ON</button>
       <button onclick="toggleFullscreen()" id="btn-fullscreen">⛶ Fullscreen</button>
       <button onclick="toggleHitboxes()" id="btn-hitbox">👁️ Hitboxes: ON</button>
       <button onclick="returnToMenu()">✖ Salir</button>
@@ -234,26 +241,37 @@
 
     <canvas id="gameCanvas" width="854" height="480"></canvas>
 
-    <!-- Controles Táctiles -->
+    <!-- Controles Táctiles de 8 Direcciones + Patada + 2 Poderes + Mega -->
     <div id="touch-controls">
-      <div class="dpad">
-        <button id="btn-left" class="touch-btn">◀</button>
-        <button id="btn-right" class="touch-btn">▶</button>
-        <button id="btn-up" class="touch-btn jump">▲</button>
+      <div class="dpad-8way">
+        <button id="dir-nw" class="dir-btn" title="Arriba-Izquierda">↖</button>
+        <button id="dir-n" class="dir-btn" title="Arriba">▲</button>
+        <button id="dir-ne" class="dir-btn" title="Arriba-Derecha">↗</button>
+        <button id="dir-w" class="dir-btn" title="Izquierda">◀</button>
+        <div class="dpad-center">8-DIR</div>
+        <button id="dir-e" class="dir-btn" title="Derecha">▶</button>
+        <button id="dir-sw" class="dir-btn" title="Abajo-Izquierda">↙</button>
+        <button id="dir-s" class="dir-btn" title="Abajo / Agacharse">▼</button>
+        <button id="dir-se" class="dir-btn" title="Abajo-Derecha">↘</button>
       </div>
+
       <div class="actions">
-        <button id="btn-dash" class="touch-btn dash">⚡</button>
-        <button id="btn-block" class="touch-btn block">🛡️</button>
-        <button id="btn-light" class="touch-btn light">👊</button>
-        <button id="btn-heavy" class="touch-btn heavy">💥</button>
-        <button id="btn-super" class="touch-btn super disabled">🔥</button>
+        <button id="btn-dash" class="touch-btn dash" title="Dash">⚡</button>
+        <button id="btn-block" class="touch-btn block" title="Bloquear">🛡️</button>
+        <button id="btn-light" class="touch-btn light" title="Golpe Ligero">👊</button>
+        <button id="btn-kick" class="touch-btn kick" title="Patada">🦶</button>
+        <button id="btn-heavy" class="touch-btn heavy" title="Golpe Fuerte">💥</button>
+        <button id="btn-sp1" class="touch-btn sp1" title="Poder 1">🔮</button>
+        <button id="btn-sp2" class="touch-btn sp2" title="Poder 2">🌪️</button>
+        <button id="btn-mega" class="touch-btn mega disabled" title="Mega Ataque (70%+ Energía)">🌟</button>
       </div>
     </div>
 
     <!-- Mensaje Fin de Combate -->
     <div id="result-screen" class="overlay hidden">
-      <h2 id="result-title">¡VICTORIA!</h2>
-      <p id="result-elo">+24 ELO</p>
+      <h2 id="result-winner" class="winner-banner">GANADOR CHRONOS</h2>
+      <p id="result-title">¡VICTORIA!</p>
+      <p id="result-elo">+25 ELO</p>
       <button onclick="returnToMenu()">Volver al Menú</button>
     </div>
   </div>

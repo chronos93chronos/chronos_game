@@ -19,71 +19,235 @@ const ctx = canvas.getContext('2d');
 const previewCanvas = document.getElementById('previewCanvas');
 const previewCtx = previewCanvas.getContext('2d');
 
-// --- ROSTER DE 4 PERSONAJES CON MAQUETA DE SPRITE ---
+// --- MOTOR DE SONIDO DE PELEA (WEB AUDIO API) ---
+let soundEnabled = true;
+let audioCtx = null;
+
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) audioCtx = new AudioContextClass();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playSfx(type) {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const now = ac.currentTime;
+
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.connect(gain);
+  gain.connect(ac.destination);
+
+  if (type === 'light') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  } else if (type === 'kick') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(85, now + 0.12);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.start(now);
+    osc.stop(now + 0.125);
+  } else if (type === 'heavy') {
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.18);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.start(now);
+    osc.stop(now + 0.19);
+  } else if (type === 'dash') {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(540, now + 0.09);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  } else if (type === 'block') {
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(280, now + 0.07);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.start(now);
+    osc.stop(now + 0.075);
+  } else if (type === 'sp1') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(480, now);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.22);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.start(now);
+    osc.stop(now + 0.23);
+  } else if (type === 'sp2') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(660, now + 0.24);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  } else if (type === 'mega') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.linearRampToValueAtTime(780, now + 0.16);
+    osc.frequency.exponentialRampToValueAtTime(65, now + 0.42);
+    gain.gain.setValueAtTime(0.28, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    osc.start(now);
+    osc.stop(now + 0.43);
+  } else if (type === 'ko') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.48);
+    gain.gain.setValueAtTime(0.26, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    osc.start(now);
+    osc.stop(now + 0.5);
+  } else if (type === 'win') {
+    const notes = [440, 554.37, 659.25, 880];
+    notes.forEach((freq, idx) => {
+      const nOsc = ac.createOscillator();
+      const nGain = ac.createGain();
+      nOsc.type = 'triangle';
+      nOsc.frequency.setValueAtTime(freq, now + idx * 0.09);
+      nGain.gain.setValueAtTime(0.16, now + idx * 0.09);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.16);
+      nOsc.connect(nGain);
+      nGain.connect(ac.destination);
+      nOsc.start(now + idx * 0.09);
+      nOsc.stop(now + idx * 0.09 + 0.17);
+    });
+    osc.disconnect();
+    gain.disconnect();
+  }
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('btn-sound').textContent = `🔊 Audio: ${soundEnabled ? 'ON' : 'OFF'}`;
+  if (soundEnabled) ensureAudio();
+}
+
+// --- ROSTER DE 4 PERSONAJES CON 5 COMBOS + 2 PODERES + 1 MEGA ---
 const CHARACTERS = {
   chronos: {
     id: 'chronos',
     name: 'CHRONOS',
     role: 'EQUILIBRADO',
-    bio: 'Guardián del tiempo con control sólido, ritmo estable y gran versatilidad.',
+    bio: 'Guardián del tiempo con 5 combos tácticos, pulso temporal, ráfaga y Mega Crono.',
     color: '#388bfd',
     accent: '#00f2fe',
     maxHp: 105,
     moveSpeed: 6.2,
     dashSpeed: 18,
     lightDmg: 8,
+    kickDmg: 10,
     heavyDmg: 16,
-    superDmg: 32,
+    sp1Dmg: 18,
+    sp2Dmg: 22,
+    megaDmg: 42,
     defenseMult: 1.0,
-    stats: { spd: 72, atk: 72, def: 72 }
+    stats: { spd: 72, atk: 72, def: 72 },
+    combos: [
+      { seq: ['light', 'light', 'kick'], name: 'RÁFAGA TEMPORAL', bonusDmg: 10 },
+      { seq: ['crouchKick', 'heavy'], name: 'BARRIDO CRONO', bonusDmg: 12 },
+      { seq: ['jumpKick', 'light'], name: 'CAÍDA ASTRO', bonusDmg: 9 },
+      { seq: ['heavy', 'sp1'], name: 'IMPACTO PARADOJA', bonusDmg: 14 },
+      { seq: ['light', 'kick', 'heavy'], name: 'TRIÁNGULO DEL TIEMPO', bonusDmg: 15 }
+    ]
   },
   valkiria: {
     id: 'valkiria',
     name: 'VALKIRIA',
     role: 'VELOZ / RUSH',
-    bio: 'Ataques ágiles, dash relámpago y presión constante para dominar el espacio.',
+    bio: 'Presión relámpago con patadas rápidas, combos encadenados y Lanza Valquiria.',
     color: '#ec4899',
     accent: '#f472b6',
     maxHp: 92,
     moveSpeed: 7.6,
     dashSpeed: 21,
     lightDmg: 7,
+    kickDmg: 11,
     heavyDmg: 14,
-    superDmg: 30,
+    sp1Dmg: 17,
+    sp2Dmg: 21,
+    megaDmg: 40,
     defenseMult: 1.1,
-    stats: { spd: 96, atk: 66, def: 55 }
+    stats: { spd: 96, atk: 66, def: 55 },
+    combos: [
+      { seq: ['light', 'light', 'light'], name: 'HURACÁN DE GOLPES', bonusDmg: 9 },
+      { seq: ['kick', 'kick', 'heavy'], name: 'TORMENTA DE PATADAS', bonusDmg: 13 },
+      { seq: ['crouchKick', 'kick'], name: 'TIJERA VELOZ', bonusDmg: 10 },
+      { seq: ['jumpKick', 'heavy'], name: 'ALAS DE FURIA', bonusDmg: 12 },
+      { seq: ['light', 'kick', 'sp2'], name: 'VALKIRIA ASCENDENTE', bonusDmg: 15 }
+    ]
   },
   titan: {
     id: 'titan',
     name: 'TITÁN',
     role: 'PESADO / TANQUE',
-    bio: 'Alta resistencia, golpes devastadores y Súper demoledor a costa de menor velocidad.',
+    bio: 'Golpes sísmicos, patadas de demolición y Mega Coloso de alto impacto.',
     color: '#f97316',
     accent: '#facc15',
     maxHp: 125,
     moveSpeed: 5.0,
     dashSpeed: 15,
     lightDmg: 10,
+    kickDmg: 13,
     heavyDmg: 21,
-    superDmg: 38,
+    sp1Dmg: 22,
+    sp2Dmg: 26,
+    megaDmg: 48,
     defenseMult: 0.82,
-    stats: { spd: 48, atk: 95, def: 94 }
+    stats: { spd: 48, atk: 95, def: 94 },
+    combos: [
+      { seq: ['heavy', 'heavy'], name: 'DEMOLICIÓN DOBLE', bonusDmg: 14 },
+      { seq: ['crouchKick', 'heavy'], name: 'TEMBLOR DE TIERRA', bonusDmg: 15 },
+      { seq: ['kick', 'heavy'], name: 'MARTILLO COLOSO', bonusDmg: 13 },
+      { seq: ['light', 'heavy', 'sp1'], name: 'SEÍSMO DE ACERO', bonusDmg: 16 },
+      { seq: ['jumpKick', 'sp2'], name: 'METEORO TITÁN', bonusDmg: 17 }
+    ]
   },
   sombra: {
     id: 'sombra',
     name: 'SOMBRA',
     role: 'TÉCNICO / CRÍTICO',
-    bio: 'Precisión quirúrgica, excelente movilidad y castigo alto en golpes fuertes y Súper.',
+    bio: 'Encadenamientos precisos, emboscadas desde las sombras y Mega Eclipse.',
     color: '#a855f7',
     accent: '#c084fc',
     maxHp: 100,
     moveSpeed: 6.8,
     dashSpeed: 19.5,
     lightDmg: 9,
+    kickDmg: 11,
     heavyDmg: 18,
-    superDmg: 35,
+    sp1Dmg: 19,
+    sp2Dmg: 23,
+    megaDmg: 44,
     defenseMult: 0.96,
-    stats: { spd: 82, atk: 84, def: 65 }
+    stats: { spd: 82, atk: 84, def: 65 },
+    combos: [
+      { seq: ['light', 'kick', 'kick'], name: 'DANZA DE SOMBRAS', bonusDmg: 12 },
+      { seq: ['crouchKick', 'light', 'heavy'], name: 'EMBOSCADA NOCTURNA', bonusDmg: 14 },
+      { seq: ['jumpKick', 'kick'], name: 'CUCHILLA AÉREA', bonusDmg: 11 },
+      { seq: ['kick', 'sp1'], name: 'VACÍO SOMBRÍO', bonusDmg: 13 },
+      { seq: ['light', 'heavy', 'sp2'], name: 'ECLIPSE TOTAL', bonusDmg: 16 }
+    ]
   }
 };
 
@@ -168,7 +332,7 @@ function updateProfileUI() {
 }
 updateProfileUI();
 
-// --- PANTALLA / MODAL DE PERFIL Y NICKNAME ---
+// --- PERFIL Y NICKNAME ---
 function openProfileModal() {
   const rank = getRankInfo(playerProfile.elo);
   const totalMatches = (playerProfile.wins || 0) + (playerProfile.losses || 0);
@@ -244,6 +408,7 @@ async function saveNickname() {
 
 // --- AUTENTICACIÓN CON GMAIL Y FIRESTORE ---
 function loginWithGoogle() {
+  ensureAudio();
   const provider = new firebase.auth.GoogleAuthProvider();
   auth.signInWithPopup(provider).catch((err) => {
     alert('Error al iniciar sesión con Gmail: ' + err.message);
@@ -394,61 +559,92 @@ function closeLeaderboard() {
   document.getElementById('leaderboard-modal').classList.add('hidden');
 }
 
-// --- MAQUETA DE SPRITE REUTILIZABLE (PREVIEW Y COMBATE) ---
+// --- MAQUETA DE SPRITE REUTILIZABLE (CON CAÍDA DERROTA Y POSE VICTORIA) ---
 function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = {}) {
   const char = CHARACTERS[charKey] || CHARACTERS.chronos;
   const {
     hitstun = 0,
     isBlocking = false,
+    isCrouching = false,
     isDashing = false,
+    isKnockedDown = false,
+    isVictoryPose = false,
     animTick = 0
   } = options;
 
-  const breathOffset = Math.sin(animTick * 0.12) * 3;
-  const bodyY = y + breathOffset;
-
-  if (isDashing) {
-    targetCtx.fillStyle = `${char.accent}55`;
-    targetCtx.fillRect(x - facing * 16, bodyY + 6, w, h - 10);
-  }
+  targetCtx.save();
 
   if (options.groundY) {
     targetCtx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     targetCtx.beginPath();
-    targetCtx.ellipse(x + w / 2, options.groundY + 2, w * 0.52, 7, 0, 0, Math.PI * 2);
+    targetCtx.ellipse(x + w / 2, options.groundY + 2, w * 0.56, 7, 0, 0, Math.PI * 2);
     targetCtx.fill();
   }
 
-  const legSwing = Math.sin(animTick * 0.14) * 3;
+  // Caída del personaje perdedor al suelo
+  if (isKnockedDown) {
+    const groundY = options.groundY || (y + h);
+    targetCtx.translate(x + w / 2, groundY - 12);
+    targetCtx.rotate(facing === 1 ? -Math.PI / 2.15 : Math.PI / 2.15);
+    targetCtx.fillStyle = '#374151';
+    targetCtx.fillRect(-w / 2, -h + 12, w, h);
+    targetCtx.fillStyle = char.color;
+    targetCtx.fillRect(-w / 2 + 4, -h + 36, w - 8, h - 56);
+    targetCtx.fillRect(-w / 2 + 9, -h + 12, w - 18, 24);
+    targetCtx.restore();
+    return;
+  }
+
+  const breathOffset = isVictoryPose ? Math.sin(animTick * 0.16) * 4 : Math.sin(animTick * 0.12) * 3;
+  const crouchOffset = isCrouching ? 26 : 0;
+  const effectiveH = Math.max(64, h - crouchOffset);
+  const bodyY = y + crouchOffset + breathOffset;
+
+  if (isDashing) {
+    targetCtx.fillStyle = `${char.accent}55`;
+    targetCtx.fillRect(x - facing * 16, bodyY + 6, w, effectiveH - 10);
+  }
+
+  const legSwing = isVictoryPose ? 0 : Math.sin(animTick * 0.14) * 3;
   targetCtx.fillStyle = hitstun > 0 ? '#ffffff' : '#1f2937';
-  targetCtx.fillRect(x + 8, bodyY + h - 26 + legSwing * 0.4, 12, 26 - legSwing * 0.4);
-  targetCtx.fillRect(x + w - 20, bodyY + h - 26 - legSwing * 0.4, 12, 26 + legSwing * 0.4);
+  targetCtx.fillRect(x + 8, bodyY + effectiveH - 24 + legSwing * 0.4, 12, 24 - legSwing * 0.4);
+  targetCtx.fillRect(x + w - 20, bodyY + effectiveH - 24 - legSwing * 0.4, 12, 24 + legSwing * 0.4);
 
   targetCtx.fillStyle = hitstun > 0 ? '#ffffff' : char.color;
-  targetCtx.fillRect(x + 4, bodyY + 24, w - 8, h - 46);
+  targetCtx.fillRect(x + 4, bodyY + 20, w - 8, Math.max(20, effectiveH - 42));
 
   targetCtx.fillStyle = char.accent;
-  targetCtx.fillRect(x + 12, bodyY + 34, w - 24, 6);
+  targetCtx.fillRect(x + 12, bodyY + 28, w - 24, 5);
+
+  // Brazo elevado en pose de victoria
+  if (isVictoryPose) {
+    targetCtx.fillStyle = char.accent;
+    const armX = facing === 1 ? x + w - 14 : x + 2;
+    targetCtx.fillRect(armX, bodyY - 14, 12, 34);
+  }
 
   targetCtx.fillStyle = hitstun > 0 ? '#ffffff' : char.color;
-  targetCtx.fillRect(x + 9, bodyY, w - 18, 24);
+  targetCtx.fillRect(x + 9, bodyY, w - 18, 22);
 
   targetCtx.fillStyle = '#070a0f';
   const visorX = facing === 1 ? x + w - 23 : x + 9;
-  targetCtx.fillRect(visorX, bodyY + 7, 14, 7);
+  targetCtx.fillRect(visorX, bodyY + 6, 14, 6);
   targetCtx.fillStyle = char.accent;
   const glowX = facing === 1 ? x + w - 15 : x + 11;
-  targetCtx.fillRect(glowX, bodyY + 9, 5, 3);
+  targetCtx.fillRect(glowX, bodyY + 8, 5, 3);
 
   if (isBlocking) {
     targetCtx.strokeStyle = '#eab308';
     targetCtx.lineWidth = 3.5;
-    targetCtx.strokeRect(x - 5, bodyY - 5, w + 10, h + 10);
+    targetCtx.strokeRect(x - 5, bodyY - 5, w + 10, effectiveH + 10);
   }
+
+  targetCtx.restore();
 }
 
 // --- PANTALLA DE SELECCIÓN (PERSONAJES + 4 ESCENARIOS) ---
 function openSelectScreen(mode) {
+  ensureAudio();
   pendingMode = mode;
   document.getElementById('menu-screen').classList.add('hidden');
   document.getElementById('select-screen').classList.remove('hidden');
@@ -785,6 +981,7 @@ function setupOnlineSync() {
     p2.y = enemy.y;
     p2.facing = enemy.facing;
     p2.isBlocking = enemy.blocking;
+    p2.isCrouching = enemy.crouching || false;
     p2.energy = enemy.energy || 0;
     p2.isDashing = enemy.dashing || false;
     if (enemy.attacking && !p2.attackBox.active) {
@@ -807,6 +1004,7 @@ function pushMyOnlineState() {
     energy: p1.energy,
     facing: p1.facing,
     blocking: p1.isBlocking,
+    crouching: p1.isCrouching,
     dashing: p1.isDashing,
     attacking: p1.attackBox.active,
     attackType: p1.attackBox.type
@@ -816,17 +1014,41 @@ function pushMyOnlineState() {
 // --- VARIABLES DEL MOTOR Y RONDAS ---
 const GRAVITY = 0.75;
 const GROUND_Y = 410;
+const MEGA_MIN_ENERGY = 70; // Mínimo 70% de energía para Mega Ataque
+
 let gameMode = 'cpu';
 let dummyBehavior = 'idle';
 let showHitboxes = true;
 let gameRunning = false;
 let roundActive = false;
+let matchEndedVisual = false;
 let currentRound = 1;
 let p1RoundWins = 0;
 let p2RoundWins = 0;
 let timer = 60;
 let timerInterval = null;
 let animationId = null;
+
+// --- DIRECCIONES DE 8 VÍAS ---
+const dirState = {
+  up: false,
+  down: false,
+  left: false,
+  right: false
+};
+
+function setDirectionFlags(dirCode, active) {
+  dirState.up = false;
+  dirState.down = false;
+  dirState.left = false;
+  dirState.right = false;
+
+  if (!active) return;
+  if (dirCode.includes('n')) dirState.up = true;
+  if (dirCode.includes('s')) dirState.down = true;
+  if (dirCode.includes('w')) dirState.left = true;
+  if (dirCode.includes('e')) dirState.right = true;
+}
 
 // --- CLASE LUCHADOR ---
 class Fighter {
@@ -848,7 +1070,10 @@ class Fighter {
     this.maxEnergy = 100;
     this.isGrounded = false;
     this.isBlocking = false;
+    this.isCrouching = false;
     this.isDashing = false;
+    this.isKnockedDown = false;
+    this.isVictoryPose = false;
     this.dashCooldown = 0;
     this.attackCooldown = 0;
     this.hitstun = 0;
@@ -856,6 +1081,9 @@ class Fighter {
 
     this.comboCount = 0;
     this.comboTimer = 0;
+    this.lastComboName = '';
+    this.inputHistory = [];
+    this.historyTimer = 0;
 
     this.attackBox = {
       active: false,
@@ -871,27 +1099,52 @@ class Fighter {
     this.energy = Math.min(this.maxEnergy, this.energy + amount);
   }
 
+  recordMove(moveCode) {
+    this.inputHistory.push(moveCode);
+    if (this.inputHistory.length > 5) this.inputHistory.shift();
+    this.historyTimer = 75;
+  }
+
+  checkSpecialComboBonus() {
+    for (const combo of this.profile.combos) {
+      const seq = combo.seq;
+      if (this.inputHistory.length >= seq.length) {
+        const tail = this.inputHistory.slice(-seq.length);
+        const matched = seq.every((step, i) => tail[i] === step);
+        if (matched) {
+          this.lastComboName = combo.name;
+          this.inputHistory = [];
+          return combo.bonusDmg;
+        }
+      }
+    }
+    return 0;
+  }
+
   registerComboHit() {
     this.comboCount++;
-    this.comboTimer = 95;
+    this.comboTimer = 100;
     this.updateComboUI();
   }
 
   updateComboUI() {
     const el = document.getElementById(this.id === 'p1' ? 'combo-p1' : 'combo-p2');
     if (this.comboCount >= 2) {
-      el.textContent = `${this.comboCount} HIT COMBO!`;
+      const suffix = this.lastComboName ? ` • ${this.lastComboName}` : '';
+      el.textContent = `${this.comboCount} HITS${suffix}!`;
       el.classList.remove('hidden');
     } else {
       el.classList.add('hidden');
+      this.lastComboName = '';
     }
   }
 
   dash() {
     if (!roundActive || this.dashCooldown > 0 || this.hitstun > 0 || this.isBlocking) return;
     this.isDashing = true;
-    this.dashCooldown = 46;
+    this.dashCooldown = 44;
     this.vx = this.facing * this.profile.dashSpeed;
+    playSfx('dash');
     if (navigator.vibrate) navigator.vibrate(20);
     setTimeout(() => { this.isDashing = false; }, 160);
   }
@@ -899,7 +1152,11 @@ class Fighter {
   getAttackCoords() {
     return {
       x: this.facing === 1 ? this.x + this.width : this.x - this.attackBox.width,
-      y: this.attackBox.type === 'super' ? this.y + 10 : this.y + 25,
+      y: this.attackBox.type === 'mega'
+        ? this.y + 5
+        : this.attackBox.type === 'crouchKick'
+          ? this.y + 62
+          : this.y + 24,
       width: this.attackBox.width,
       height: this.attackBox.height
     };
@@ -909,39 +1166,97 @@ class Fighter {
     if (!roundActive && !forceRemote) return;
     if (!forceRemote && (this.attackCooldown > 0 || this.hitstun > 0 || this.isBlocking)) return;
 
-    if (type === 'super') {
-      if (!forceRemote && this.energy < this.maxEnergy) return;
-      this.energy = 0;
-      this.attackBox.type = 'super';
-      this.attackBox.width = 148;
-      this.attackBox.height = 75;
-      this.attackBox.damage = this.profile.superDmg;
-      this.attackCooldown = 55;
-      this.vx = this.facing * 9;
-      if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
+    // Mega Ataque: requiere mínimo 70% de energía
+    if (type === 'mega') {
+      if (!forceRemote && this.energy < MEGA_MIN_ENERGY) return;
+      this.energy = Math.max(0, this.energy - MEGA_MIN_ENERGY);
+      this.attackBox.type = 'mega';
+      this.attackBox.width = 175;
+      this.attackBox.height = 85;
+      this.attackBox.damage = this.profile.megaDmg;
+      this.attackCooldown = 56;
+      this.vx = this.facing * 10;
+      playSfx('mega');
+      if (navigator.vibrate) navigator.vibrate([50, 30, 70]);
       this.attackBox.active = true;
       this.attackBox.hasHit = false;
-      setTimeout(() => { this.attackBox.active = false; }, 280);
+      setTimeout(() => { this.attackBox.active = false; }, 300);
       return;
     }
 
+    // Poder Especial 1 (Proyectil / Onda de energía)
+    if (type === 'sp1') {
+      if (!forceRemote && this.energy < 25) return;
+      if (!forceRemote) this.energy = Math.max(0, this.energy - 25);
+      this.recordMove('sp1');
+      this.attackBox.type = 'sp1';
+      this.attackBox.width = 120;
+      this.attackBox.height = 46;
+      this.attackBox.damage = this.profile.sp1Dmg;
+      this.attackCooldown = 34;
+      playSfx('sp1');
+      this.attackBox.active = true;
+      this.attackBox.hasHit = false;
+      setTimeout(() => { this.attackBox.active = false; }, 220);
+      return;
+    }
+
+    // Poder Especial 2 (Emboscada / Ráfaga especial)
+    if (type === 'sp2') {
+      if (!forceRemote && this.energy < 40) return;
+      if (!forceRemote) this.energy = Math.max(0, this.energy - 40);
+      this.recordMove('sp2');
+      this.attackBox.type = 'sp2';
+      this.attackBox.width = 135;
+      this.attackBox.height = 58;
+      this.attackBox.damage = this.profile.sp2Dmg;
+      this.attackCooldown = 42;
+      this.vx = this.facing * 11;
+      playSfx('sp2');
+      this.attackBox.active = true;
+      this.attackBox.hasHit = false;
+      setTimeout(() => { this.attackBox.active = false; }, 240);
+      return;
+    }
+
+    // Patada (normal, agachada o en salto)
+    if (type === 'kick') {
+      const moveTag = !this.isGrounded ? 'jumpKick' : (this.isCrouching ? 'crouchKick' : 'kick');
+      this.recordMove(moveTag);
+      this.attackBox.type = moveTag;
+      this.attackBox.width = moveTag === 'crouchKick' ? 88 : 78;
+      this.attackBox.height = 38;
+      this.attackBox.damage = this.profile.kickDmg + (moveTag === 'jumpKick' ? 2 : 0);
+      this.attackCooldown = 25;
+      playSfx('kick');
+      this.attackBox.active = true;
+      this.attackBox.hasHit = false;
+      setTimeout(() => { this.attackBox.active = false; }, 165);
+      return;
+    }
+
+    // Golpe ligero o fuerte
     this.attackBox.active = true;
     this.attackBox.hasHit = false;
 
     if (type === 'light') {
+      this.recordMove('light');
       this.attackBox.type = 'light';
       this.attackBox.width = 62;
       this.attackBox.height = 40;
       this.attackBox.damage = this.profile.lightDmg;
       this.attackCooldown = 19;
+      playSfx('light');
       setTimeout(() => { this.attackBox.active = false; }, 135);
     } else {
+      this.recordMove('heavy');
       this.attackBox.type = 'heavy';
       this.attackBox.width = 84;
       this.attackBox.height = 45;
       this.attackBox.damage = this.profile.heavyDmg;
-      this.attackCooldown = 36;
-      setTimeout(() => { this.attackBox.active = false; }, 210);
+      this.attackCooldown = 35;
+      playSfx('heavy');
+      setTimeout(() => { this.attackBox.active = false; }, 205);
     }
   }
 
@@ -950,28 +1265,31 @@ class Fighter {
     if (this.isGrounded && this.hitstun <= 0 && !this.isBlocking) {
       this.vy = -16;
       this.isGrounded = false;
+      this.isCrouching = false;
+      playSfx('dash');
     }
   }
 
-  takeDamage(amount, knockbackDir, isSuper = false) {
-    if (this.isDashing && !isSuper) return;
+  takeDamage(amount, knockbackDir, isSuperOrMega = false) {
+    if (this.isDashing && !isSuperOrMega) return;
 
     const scaled = Math.max(1, Math.round(amount * this.profile.defenseMult));
 
-    if (this.isBlocking && !isSuper) {
+    if (this.isBlocking && !isSuperOrMega) {
       this.hp = Math.max(0, this.hp - Math.ceil(scaled * 0.2));
-      this.gainEnergy(6);
-      this.vx = knockbackDir * 4;
+      this.gainEnergy(7);
+      this.vx = knockbackDir * 4.5;
+      playSfx('block');
       if (navigator.vibrate) navigator.vibrate(15);
       return;
     }
 
     this.hp = Math.max(0, this.hp - scaled);
-    this.gainEnergy(Math.ceil(scaled * 0.9));
-    this.hitstun = isSuper ? 22 : 14;
-    this.vx = knockbackDir * (isSuper ? 14 : 8);
-    this.vy = isSuper ? -7 : -4;
-    if (navigator.vibrate) navigator.vibrate(isSuper ? 80 : 40);
+    this.gainEnergy(Math.ceil(scaled * 0.95));
+    this.hitstun = isSuperOrMega ? 22 : 14;
+    this.vx = knockbackDir * (isSuperOrMega ? 14 : 8);
+    this.vy = isSuperOrMega ? -7 : -4;
+    if (navigator.vibrate) navigator.vibrate(isSuperOrMega ? 80 : 40);
   }
 
   update(opponent, isRemote = false) {
@@ -980,12 +1298,32 @@ class Fighter {
     if (this.dashCooldown > 0) this.dashCooldown--;
     if (this.hitstun > 0) this.hitstun--;
 
+    if (this.historyTimer > 0) {
+      this.historyTimer--;
+      if (this.historyTimer <= 0) this.inputHistory = [];
+    }
+
     if (this.comboTimer > 0) {
       this.comboTimer--;
       if (this.comboTimer <= 0) {
         this.comboCount = 0;
         this.updateComboUI();
       }
+    }
+
+    if (matchEndedVisual) {
+      this.vy += GRAVITY;
+      this.x += this.vx;
+      this.y += this.vy;
+      this.vx *= 0.8;
+      if (this.x < 20) this.x = 20;
+      if (this.x + this.width > canvas.width - 20) this.x = canvas.width - 20 - this.width;
+      if (this.y + this.height >= GROUND_Y) {
+        this.y = GROUND_Y - this.height;
+        this.vy = 0;
+        this.isGrounded = true;
+      }
+      return;
     }
 
     if (isRemote) return;
@@ -1013,19 +1351,27 @@ class Fighter {
     drawCharacterMaqueta(ctx, this.charKey, this.x, this.y, this.width, this.height, this.facing, {
       hitstun: this.hitstun,
       isBlocking: this.isBlocking,
+      isCrouching: this.isCrouching,
       isDashing: this.isDashing,
+      isKnockedDown: this.isKnockedDown,
+      isVictoryPose: this.isVictoryPose,
       animTick: this.animTick,
       groundY: GROUND_Y
     });
 
     if (this.attackBox.active) {
       const box = this.getAttackCoords();
-      if (this.attackBox.type === 'super') {
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.85)';
+      if (this.attackBox.type === 'mega') {
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.88)';
         ctx.fillRect(box.x, box.y, box.width, box.height);
         ctx.strokeStyle = '#fef08a';
         ctx.lineWidth = 3;
         ctx.strokeRect(box.x, box.y, box.width, box.height);
+      } else if (this.attackBox.type === 'sp1' || this.attackBox.type === 'sp2') {
+        ctx.fillStyle = this.attackBox.type === 'sp1'
+          ? 'rgba(168, 85, 247, 0.78)'
+          : 'rgba(6, 182, 212, 0.78)';
+        ctx.fillRect(box.x, box.y, box.width, box.height);
       } else if (showHitboxes) {
         ctx.fillStyle = 'rgba(248, 81, 73, 0.7)';
         ctx.fillRect(box.x, box.y, box.width, box.height);
@@ -1035,9 +1381,8 @@ class Fighter {
 }
 
 let p1, p2;
-const keys = { left: false, right: false };
 
-// --- CONTROLES TÁCTILES Y TECLADO ---
+// --- CONTROLES TÁCTILES (8 DIRECCIONES + ACCIONES) Y TECLADO ---
 function bindTouch(id, onStart, onEnd) {
   const btn = document.getElementById(id);
   btn.addEventListener('touchstart', (e) => { e.preventDefault(); btn.classList.add('active'); onStart(); });
@@ -1046,45 +1391,75 @@ function bindTouch(id, onStart, onEnd) {
   btn.addEventListener('mouseup', () => { btn.classList.remove('active'); if (onEnd) onEnd(); });
 }
 
-bindTouch('btn-left', () => keys.left = true, () => keys.left = false);
-bindTouch('btn-right', () => keys.right = true, () => keys.right = false);
-bindTouch('btn-up', () => p1 && p1.jump());
+['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'].forEach((dir) => {
+  bindTouch(
+    `dir-${dir}`,
+    () => {
+      setDirectionFlags(dir, true);
+      if (dirState.up && p1) p1.jump();
+    },
+    () => setDirectionFlags(dir, false)
+  );
+});
+
 bindTouch('btn-dash', () => p1 && p1.dash());
 bindTouch('btn-light', () => p1 && p1.attack('light'));
+bindTouch('btn-kick', () => p1 && p1.attack('kick'));
 bindTouch('btn-heavy', () => p1 && p1.attack('heavy'));
-bindTouch('btn-super', () => p1 && p1.attack('super'));
+bindTouch('btn-sp1', () => p1 && p1.attack('sp1'));
+bindTouch('btn-sp2', () => p1 && p1.attack('sp2'));
+bindTouch('btn-mega', () => p1 && p1.attack('mega'));
 bindTouch('btn-block', () => { if (p1) p1.isBlocking = true; }, () => { if (p1) p1.isBlocking = false; });
 
 window.addEventListener('keydown', (e) => {
   if (!p1 || !gameRunning) return;
   const k = e.key.toLowerCase();
 
-  if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
-  if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
-  if (k === 'w' || e.key === 'ArrowUp') p1.jump();
-  if (k === 's' || e.key === 'ArrowDown' || k === 'l') p1.isBlocking = true;
+  if (k === 'a' || e.key === 'ArrowLeft') dirState.left = true;
+  if (k === 'd' || e.key === 'ArrowRight') dirState.right = true;
+  if (k === 's' || e.key === 'ArrowDown') dirState.down = true;
+  if (k === 'w' || e.key === 'ArrowUp') {
+    dirState.up = true;
+    p1.jump();
+  }
+
+  if (k === 'l') p1.isBlocking = true;
   if (k === 'q' || k === 'e' || e.key === 'Control') p1.dash();
 
   if (k === 'j' || k === 'z' || e.key === 'Enter') {
     e.preventDefault();
     p1.attack('light');
   }
+  if (k === 'i' || k === 'v') {
+    e.preventDefault();
+    p1.attack('kick');
+  }
   if (k === 'k' || k === 'x' || e.key === 'Shift') {
     e.preventDefault();
     p1.attack('heavy');
   }
+  if (k === 'o' || k === 'f') {
+    e.preventDefault();
+    p1.attack('sp1');
+  }
+  if (k === 'p' || k === 'g') {
+    e.preventDefault();
+    p1.attack('sp2');
+  }
   if (k === 'u' || k === 'c' || e.code === 'Space') {
     e.preventDefault();
-    p1.attack('super');
+    p1.attack('mega');
   }
 });
 
 window.addEventListener('keyup', (e) => {
   if (!p1) return;
   const k = e.key.toLowerCase();
-  if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
-  if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
-  if (k === 's' || e.key === 'ArrowDown' || k === 'l') p1.isBlocking = false;
+  if (k === 'a' || e.key === 'ArrowLeft') dirState.left = false;
+  if (k === 'd' || e.key === 'ArrowRight') dirState.right = false;
+  if (k === 's' || e.key === 'ArrowDown') dirState.down = false;
+  if (k === 'w' || e.key === 'ArrowUp') dirState.up = false;
+  if (k === 'l') p1.isBlocking = false;
 });
 
 // --- INTELIGENCIA ARTIFICIAL ---
@@ -1101,8 +1476,18 @@ function updateAI() {
   const dist = Math.abs(p1.x - p2.x);
   if (p2.hitstun > 0) return;
 
-  if (p2.energy >= p2.maxEnergy && dist < 150 && Math.random() < 0.08) {
-    p2.attack('super');
+  if (p2.energy >= MEGA_MIN_ENERGY && dist < 170 && Math.random() < 0.07) {
+    p2.attack('mega');
+    return;
+  }
+
+  if (p2.energy >= 40 && dist < 140 && Math.random() < 0.05) {
+    p2.attack('sp2');
+    return;
+  }
+
+  if (p2.energy >= 25 && dist > 120 && Math.random() < 0.05) {
+    p2.attack('sp1');
     return;
   }
 
@@ -1117,12 +1502,15 @@ function updateAI() {
     p2.dash();
   } else if (dist > 85) {
     p2.vx = p1.x > p2.x ? p2.profile.moveSpeed * 0.78 : -p2.profile.moveSpeed * 0.78;
-  } else if (Math.random() < 0.065) {
-    p2.attack(Math.random() < 0.7 ? 'light' : 'heavy');
+  } else if (Math.random() < 0.07) {
+    const roll = Math.random();
+    if (roll < 0.45) p2.attack('light');
+    else if (roll < 0.78) p2.attack('kick');
+    else p2.attack('heavy');
   }
 }
 
-// --- DETECCIÓN DE COLISIONES ---
+// --- DETECCIÓN DE COLISIONES Y COMBOS ---
 function checkCombatCollisions() {
   if (!roundActive) return;
 
@@ -1139,12 +1527,17 @@ function checkCombatCollisions() {
         box.y + box.height > defender.y
       ) {
         attacker.attackBox.hasHit = true;
-        const isSuper = attacker.attackBox.type === 'super';
-        defender.takeDamage(attacker.attackBox.damage, attacker.facing, isSuper);
+        const isMegaOrSp = ['mega', 'sp1', 'sp2'].includes(attacker.attackBox.type);
+        const comboBonus = isMegaOrSp ? attacker.checkSpecialComboBonus() : 0;
+        const totalDamage = attacker.attackBox.damage + comboBonus;
 
-        if (!defender.isDashing || isSuper) {
+        defender.takeDamage(totalDamage, attacker.facing, isMegaOrSp);
+
+        if (!defender.isDashing || isMegaOrSp) {
           attacker.registerComboHit();
-          if (!isSuper) attacker.gainEnergy(attacker.attackBox.type === 'heavy' ? 22 : 14);
+          if (attacker.attackBox.type === 'light') attacker.gainEnergy(14);
+          else if (attacker.attackBox.type === 'kick') attacker.gainEnergy(17);
+          else if (attacker.attackBox.type === 'heavy') attacker.gainEnergy(22);
         }
       }
     }
@@ -1181,6 +1574,7 @@ function showBanner(text, duration = 1200) {
 function initRound(roundNum) {
   currentRound = roundNum;
   roundActive = false;
+  matchEndedVisual = false;
   timer = 60;
   document.getElementById('timer').textContent = timer;
 
@@ -1226,15 +1620,18 @@ function initRound(roundNum) {
 function handleRoundEnd() {
   if (!roundActive) return;
   roundActive = false;
+  playSfx('ko');
 
   const p1Ratio = p1.hp / p1.maxHp;
   const p2Ratio = p2.hp / p2.maxHp;
 
   if (p1Ratio >= p2Ratio) {
     p1RoundWins++;
+    p2.isKnockedDown = true;
     showBanner('K.O. - RONDA GANADA', 1400);
   } else {
     p2RoundWins++;
+    p1.isKnockedDown = true;
     showBanner('K.O. - RONDA PERDIDA', 1400);
   }
   updateRoundDotsUI();
@@ -1246,7 +1643,7 @@ function handleRoundEnd() {
     } else {
       initRound(currentRound + 1);
     }
-  }, 1600);
+  }, 1650);
 }
 
 // --- FLUJO DEL JUEGO ---
@@ -1294,10 +1691,9 @@ function toggleHitboxes() {
 }
 
 async function endMatch() {
-  gameRunning = false;
   roundActive = false;
+  matchEndedVisual = true;
   clearInterval(timerInterval);
-  cancelAnimationFrame(animationId);
 
   if (onlineRoomRef) {
     onlineRoomRef.off();
@@ -1311,9 +1707,23 @@ async function endMatch() {
   }
 
   const p1Won = p1RoundWins >= 2;
+  const winnerChar = p1Won ? p1.profile : p2.profile;
+  const loserFighter = p1Won ? p2 : p1;
+  const winnerFighter = p1Won ? p1 : p2;
+
+  loserFighter.isKnockedDown = true;
+  loserFighter.isVictoryPose = false;
+  winnerFighter.isKnockedDown = false;
+  winnerFighter.isVictoryPose = true;
+
+  playSfx('win');
+  showBanner(`GANADOR ${winnerChar.name}`, 1800);
+
+  const winnerBannerEl = document.getElementById('result-winner');
   const resultTitle = document.getElementById('result-title');
   const resultElo = document.getElementById('result-elo');
 
+  winnerBannerEl.textContent = `GANADOR ${winnerChar.name}`;
   resultTitle.textContent = p1Won ? `¡VICTORIA! (${p1RoundWins}-${p2RoundWins})` : `DERROTA (${p1RoundWins}-${p2RoundWins})`;
   resultTitle.style.color = p1Won ? '#3fb950' : '#f85149';
 
@@ -1329,13 +1739,18 @@ async function endMatch() {
     resultElo.textContent = 'Partida amistosa VS CPU';
   }
 
-  document.getElementById('result-screen').classList.remove('hidden');
+  setTimeout(() => {
+    gameRunning = false;
+    cancelAnimationFrame(animationId);
+    document.getElementById('result-screen').classList.remove('hidden');
+  }, 1900);
 }
 
 function returnToMenu() {
   stopPreviewLoop();
   gameRunning = false;
   roundActive = false;
+  matchEndedVisual = false;
   clearInterval(timerInterval);
   cancelAnimationFrame(animationId);
   if (onlineRoomRef) {
@@ -1355,8 +1770,13 @@ function loop() {
   drawStageBackground(selectedStage);
 
   if (roundActive && p1.hitstun <= 0 && !p1.isBlocking && !p1.isDashing) {
-    if (keys.left) p1.vx = -p1.profile.moveSpeed;
-    if (keys.right) p1.vx = p1.profile.moveSpeed;
+    p1.isCrouching = p1.isGrounded && dirState.down;
+    if (!p1.isCrouching) {
+      if (dirState.left) p1.vx = -p1.profile.moveSpeed;
+      if (dirState.right) p1.vx = p1.profile.moveSpeed;
+    }
+  } else if (p1) {
+    p1.isCrouching = false;
   }
 
   updateAI();
@@ -1373,10 +1793,10 @@ function loop() {
   const p2EnergyEl = document.getElementById('p2-energy');
   p1EnergyEl.style.width = `${p1.energy}%`;
   p2EnergyEl.style.width = `${p2.energy}%`;
-  p1EnergyEl.classList.toggle('full', p1.energy >= p1.maxEnergy);
-  p2EnergyEl.classList.toggle('full', p2.energy >= p2.maxEnergy);
+  p1EnergyEl.classList.toggle('mega-ready', p1.energy >= MEGA_MIN_ENERGY);
+  p2EnergyEl.classList.toggle('mega-ready', p2.energy >= MEGA_MIN_ENERGY);
 
-  document.getElementById('btn-super').classList.toggle('disabled', p1.energy < p1.maxEnergy);
+  document.getElementById('btn-mega').classList.toggle('disabled', p1.energy < MEGA_MIN_ENERGY);
 
   p1.draw();
   p2.draw();
