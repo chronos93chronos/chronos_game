@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="icon" href="data:,">
   <title>Chronos Arena 2D</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -114,7 +115,7 @@
     </div>
   </div>
 
-  <!-- Pantalla de Selección de Personaje y Escenario -->
+  <!-- Pantalla de Selección de Personaje, Movimientos y Escenario -->
   <div id="select-screen" class="overlay hidden">
     <div class="select-header">
       <button class="btn-small" onclick="cancelSelection()">◀ Volver</button>
@@ -123,7 +124,17 @@
     </div>
 
     <div class="select-layout">
-      <div id="roster-grid" class="roster-grid"></div>
+      <div class="left-col">
+        <div id="roster-grid" class="roster-grid"></div>
+
+        <div class="movelist-panel">
+          <div class="movelist-header">
+            <span>📜 MOVIMIENTOS, COMBOS Y SUPERCOMBOS</span>
+            <span class="mega-hint">MEGA ≥ 70%</span>
+          </div>
+          <div id="movelist-content" class="movelist-content"></div>
+        </div>
+      </div>
 
       <div class="detail-panel">
         <div class="preview-stage">
@@ -241,7 +252,7 @@
 
     <canvas id="gameCanvas" width="854" height="480"></canvas>
 
-    <!-- Controles Táctiles de 8 Direcciones + Patada + 2 Poderes + Mega -->
+    <!-- Controles Táctiles Estéticos de 8 Direcciones + Golpes Base -->
     <div id="touch-controls">
       <div class="dpad-8way">
         <button id="dir-nw" class="dir-btn" title="Arriba-Izquierda">↖</button>
@@ -255,15 +266,12 @@
         <button id="dir-se" class="dir-btn" title="Abajo-Derecha">↘</button>
       </div>
 
-      <div class="actions">
-        <button id="btn-dash" class="touch-btn dash" title="Dash">⚡</button>
-        <button id="btn-block" class="touch-btn block" title="Bloquear">🛡️</button>
-        <button id="btn-light" class="touch-btn light" title="Golpe Ligero">👊</button>
-        <button id="btn-kick" class="touch-btn kick" title="Patada">🦶</button>
-        <button id="btn-heavy" class="touch-btn heavy" title="Golpe Fuerte">💥</button>
-        <button id="btn-sp1" class="touch-btn sp1" title="Poder 1">🔮</button>
-        <button id="btn-sp2" class="touch-btn sp2" title="Poder 2">🌪️</button>
-        <button id="btn-mega" class="touch-btn mega disabled" title="Mega Ataque (70%+ Energía)">🌟</button>
+      <div class="actions-clean">
+        <button id="btn-dash" class="pad-pill dash-pill" title="Dash"><span>⚡</span><small>DASH</small></button>
+        <button id="btn-block" class="pad-pill block-pill" title="Bloquear"><span>🛡️</span><small>GUARD</small></button>
+        <button id="btn-light" class="pad-pill light-pill" title="Golpe Rápido"><span>👊</span><small>PUÑO</small></button>
+        <button id="btn-kick" class="pad-pill kick-pill" title="Patada"><span>🦶</span><small>PATADA</small></button>
+        <button id="btn-heavy" class="pad-pill heavy-pill" title="Golpe Fuerte"><span>💥</span><small>FUERTE</small></button>
       </div>
     </div>
 

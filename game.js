@@ -72,12 +72,15 @@ function stopRoundAudio() {
 function playRoundAudio(roundNum) {
   stopRoundAudio();
   if (!soundEnabled) return;
+  ensureAudio();
 
   const cfg = ROUND_AUDIO[roundNum];
   if (!cfg || !cfg.src) return;
 
-  const sfx = new Audio(cfg.src);
+  const sfx = new Audio();
+  sfx.preload = 'auto';
   sfx.volume = 0.72;
+  sfx.src = cfg.src;
   activeRoundAudio = sfx;
   sfx.play().catch(() => {});
 }
@@ -102,6 +105,23 @@ function playSfx(type) {
   const ac = ensureAudio();
   if (!ac) return;
   const now = ac.currentTime;
+
+  if (type === 'win') {
+    const notes = [440, 554.37, 659.25, 880];
+    notes.forEach((freq, idx) => {
+      const nOsc = ac.createOscillator();
+      const nGain = ac.createGain();
+      nOsc.type = 'triangle';
+      nOsc.frequency.setValueAtTime(freq, now + idx * 0.09);
+      nGain.gain.setValueAtTime(0.16, now + idx * 0.09);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.16);
+      nOsc.connect(nGain);
+      nGain.connect(ac.destination);
+      nOsc.start(now + idx * 0.09);
+      nOsc.stop(now + idx * 0.09 + 0.17);
+    });
+    return;
+  }
 
   const osc = ac.createOscillator();
   const gain = ac.createGain();
@@ -181,22 +201,6 @@ function playSfx(type) {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
     osc.start(now);
     osc.stop(now + 0.5);
-  } else if (type === 'win') {
-    const notes = [440, 554.37, 659.25, 880];
-    notes.forEach((freq, idx) => {
-      const nOsc = ac.createOscillator();
-      const nGain = ac.createGain();
-      nOsc.type = 'triangle';
-      nOsc.frequency.setValueAtTime(freq, now + idx * 0.09);
-      nGain.gain.setValueAtTime(0.16, now + idx * 0.09);
-      nGain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.16);
-      nOsc.connect(nGain);
-      nGain.connect(ac.destination);
-      nOsc.start(now + idx * 0.09);
-      nOsc.stop(now + idx * 0.09 + 0.17);
-    });
-    osc.disconnect();
-    gain.disconnect();
   }
 }
 
@@ -212,7 +216,17 @@ function toggleSound() {
   }
 }
 
-// --- ROSTER DE 4 PERSONAJES CON 5 COMBOS + 2 PODERES + 1 MEGA ---
+// --- ROSTER DE 4 PERSONAJES CON 5 COMBOS + 2 PODERES + 1 MEGA (70%+ ENERGÍA) ---
+const MOVE_LABELS = {
+  light: 'Puño',
+  kick: 'Patada',
+  crouchKick: '▼+Patada',
+  jumpKick: '▲+Patada',
+  heavy: 'Fuerte',
+  sp1: 'Poder 1',
+  sp2: 'Poder 2'
+};
+
 const CHARACTERS = {
   chronos: {
     id: 'chronos',
@@ -227,8 +241,14 @@ const CHARACTERS = {
     lightDmg: 8,
     kickDmg: 10,
     heavyDmg: 16,
+    sp1Name: 'Pulso Crono',
+    sp1Input: '▼ → + Puño/Patada (25% EN)',
     sp1Dmg: 18,
+    sp2Name: 'Ráfaga Temporal',
+    sp2Input: '▼ ← + Fuerte/Patada (40% EN)',
     sp2Dmg: 22,
+    megaName: 'Mega Colapso Temporal',
+    megaInput: '▼ → ▼ → + Fuerte/Patada (≥70% EN)',
     megaDmg: 42,
     defenseMult: 1.0,
     stats: { spd: 72, atk: 72, def: 72 },
@@ -253,8 +273,14 @@ const CHARACTERS = {
     lightDmg: 7,
     kickDmg: 11,
     heavyDmg: 14,
+    sp1Name: 'Dardo Valquiria',
+    sp1Input: '▼ → + Puño/Patada (25% EN)',
     sp1Dmg: 17,
+    sp2Name: 'Vórtice Ascendente',
+    sp2Input: '▼ ← + Fuerte/Patada (40% EN)',
     sp2Dmg: 21,
+    megaName: 'Mega Tormenta de Alas',
+    megaInput: '▼ → ▼ → + Fuerte/Patada (≥70% EN)',
     megaDmg: 40,
     defenseMult: 1.1,
     stats: { spd: 96, atk: 66, def: 55 },
@@ -279,8 +305,14 @@ const CHARACTERS = {
     lightDmg: 10,
     kickDmg: 13,
     heavyDmg: 21,
+    sp1Name: 'Onda Sísmica',
+    sp1Input: '▼ → + Puño/Patada (25% EN)',
     sp1Dmg: 22,
+    sp2Name: 'Carga Colosal',
+    sp2Input: '▼ ← + Fuerte/Patada (40% EN)',
     sp2Dmg: 26,
+    megaName: 'Mega Cataclismo',
+    megaInput: '▼ → ▼ → + Fuerte/Patada (≥70% EN)',
     megaDmg: 48,
     defenseMult: 0.82,
     stats: { spd: 48, atk: 95, def: 94 },
@@ -305,8 +337,14 @@ const CHARACTERS = {
     lightDmg: 9,
     kickDmg: 11,
     heavyDmg: 18,
+    sp1Name: 'Lanza Umbría',
+    sp1Input: '▼ → + Puño/Patada (25% EN)',
     sp1Dmg: 19,
+    sp2Name: 'Paso Espectral',
+    sp2Input: '▼ ← + Fuerte/Patada (40% EN)',
     sp2Dmg: 23,
+    megaName: 'Mega Eclipse Total',
+    megaInput: '▼ → ▼ → + Fuerte/Patada (≥70% EN)',
     megaDmg: 44,
     defenseMult: 0.96,
     stats: { spd: 82, atk: 84, def: 65 },
@@ -709,7 +747,7 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
   targetCtx.restore();
 }
 
-// --- PANTALLA DE SELECCIÓN (PERSONAJES + 4 ESCENARIOS) ---
+// --- PANTALLA DE SELECCIÓN (PERSONAJES + MOVELIST + 4 ESCENARIOS) ---
 function openSelectScreen(mode) {
   ensureAudio();
   pendingMode = mode;
@@ -767,6 +805,36 @@ function renderRoster() {
   });
 }
 
+function renderMovelist(char) {
+  const container = document.getElementById('movelist-content');
+  let html = `
+    <div class="move-item special-row">
+      <span class="move-title">🔮 ${char.sp1Name}</span>
+      <span class="move-input">${char.sp1Input}</span>
+    </div>
+    <div class="move-item special-row">
+      <span class="move-title">🌪️ ${char.sp2Name}</span>
+      <span class="move-input">${char.sp2Input}</span>
+    </div>
+    <div class="move-item mega-row">
+      <span class="move-title">🌟 ${char.megaName}</span>
+      <span class="move-input">${char.megaInput}</span>
+    </div>
+  `;
+
+  char.combos.forEach((c, idx) => {
+    const seqText = c.seq.map((step) => MOVE_LABELS[step] || step).join(' → ');
+    html += `
+      <div class="move-item">
+        <span class="move-title">C${idx + 1}: ${c.name} (+${c.bonusDmg})</span>
+        <span class="move-input">${seqText}</span>
+      </div>
+    `;
+  });
+
+  container.innerHTML = html;
+}
+
 function renderStages() {
   const stageGrid = document.getElementById('stage-grid');
   stageGrid.innerHTML = '';
@@ -793,6 +861,8 @@ function updateDetailPanel() {
   document.getElementById('stat-spd').style.width = `${char.stats.spd}%`;
   document.getElementById('stat-atk').style.width = `${char.stats.atk}%`;
   document.getElementById('stat-def').style.width = `${char.stats.def}%`;
+
+  renderMovelist(char);
 }
 
 let previewTick = 0;
@@ -1096,13 +1166,28 @@ let timer = 60;
 let timerInterval = null;
 let animationId = null;
 
-// --- DIRECCIONES DE 8 VÍAS ---
+// --- DIRECCIONES DE 8 VÍAS + HISTORIAL DIRECCIONAL PARA PODERES/MEGA ---
 const dirState = {
   up: false,
   down: false,
   left: false,
   right: false
 };
+
+let dirHistory = [];
+let dirHistoryDecay = 0;
+let bufferedAttack = null;
+let bufferTimer = 0;
+
+function recordDirToken(token) {
+  if (!token) return;
+  const last = dirHistory[dirHistory.length - 1];
+  if (last !== token) {
+    dirHistory.push(token);
+    if (dirHistory.length > 8) dirHistory.shift();
+  }
+  dirHistoryDecay = 36;
+}
 
 function setDirectionFlags(dirCode, active) {
   dirState.up = false;
@@ -1115,6 +1200,59 @@ function setDirectionFlags(dirCode, active) {
   if (dirCode.includes('s')) dirState.down = true;
   if (dirCode.includes('w')) dirState.left = true;
   if (dirCode.includes('e')) dirState.right = true;
+
+  if (dirState.down) recordDirToken('down');
+  if (dirState.right) recordDirToken('right');
+  if (dirState.left) recordDirToken('left');
+}
+
+function endsWithPattern(pattern) {
+  if (dirHistory.length < pattern.length) return false;
+  const tail = dirHistory.slice(-pattern.length);
+  return pattern.every((p, i) => tail[i] === p);
+}
+
+// Resuelve si un botón de ataque ejecuta Poder 1, Poder 2, Mega (≥70%) o golpe base
+function resolveDirectionalSpecialOrAttack(baseAttackType) {
+  if (!p1 || !roundActive) return;
+
+  const forwardToken = p1.facing === 1 ? 'right' : 'left';
+  const backToken = p1.facing === 1 ? 'left' : 'right';
+
+  // Mega Ataque: requiere >= 70% de energía + secuencia (▼, Adelante, ▼, Adelante) + Fuerte o Patada
+  if (
+    (baseAttackType === 'heavy' || baseAttackType === 'kick') &&
+    p1.energy >= MEGA_MIN_ENERGY &&
+    endsWithPattern(['down', forwardToken, 'down', forwardToken])
+  ) {
+    dirHistory = [];
+    p1.attack('mega');
+    return;
+  }
+
+  // Poder Especial 1: requiere >= 25% energía + (▼, Adelante) + Puño o Patada
+  if (
+    (baseAttackType === 'light' || baseAttackType === 'kick') &&
+    p1.energy >= 25 &&
+    endsWithPattern(['down', forwardToken])
+  ) {
+    dirHistory = [];
+    p1.attack('sp1');
+    return;
+  }
+
+  // Poder Especial 2: requiere >= 40% energía + (▼, Atrás) + Fuerte o Patada
+  if (
+    (baseAttackType === 'heavy' || baseAttackType === 'kick') &&
+    p1.energy >= 40 &&
+    endsWithPattern(['down', backToken])
+  ) {
+    dirHistory = [];
+    p1.attack('sp2');
+    return;
+  }
+
+  p1.attack(baseAttackType);
 }
 
 // --- CLASE LUCHADOR ---
@@ -1169,7 +1307,7 @@ class Fighter {
   recordMove(moveCode) {
     this.inputHistory.push(moveCode);
     if (this.inputHistory.length > 5) this.inputHistory.shift();
-    this.historyTimer = 75;
+    this.historyTimer = 82;
   }
 
   checkSpecialComboBonus() {
@@ -1190,7 +1328,7 @@ class Fighter {
 
   registerComboHit() {
     this.comboCount++;
-    this.comboTimer = 100;
+    this.comboTimer = 105;
     this.updateComboUI();
   }
 
@@ -1209,7 +1347,7 @@ class Fighter {
   dash() {
     if (!roundActive || this.dashCooldown > 0 || this.hitstun > 0 || this.isBlocking) return;
     this.isDashing = true;
-    this.dashCooldown = 44;
+    this.dashCooldown = 40;
     this.vx = this.facing * this.profile.dashSpeed;
     playSfx('dash');
     if (navigator.vibrate) navigator.vibrate(20);
@@ -1231,7 +1369,13 @@ class Fighter {
 
   attack(type, forceRemote = false) {
     if (!roundActive && !forceRemote) return;
-    if (!forceRemote && (this.attackCooldown > 0 || this.hitstun > 0 || this.isBlocking)) return;
+    if (!forceRemote && (this.attackCooldown > 0 || this.hitstun > 0 || this.isBlocking)) {
+      if (!forceRemote && this.attackCooldown > 0 && this.attackCooldown <= 8) {
+        bufferedAttack = type;
+        bufferTimer = 8;
+      }
+      return;
+    }
 
     if (type === 'mega') {
       if (!forceRemote && this.energy < MEGA_MIN_ENERGY) return;
@@ -1240,7 +1384,7 @@ class Fighter {
       this.attackBox.width = 175;
       this.attackBox.height = 85;
       this.attackBox.damage = this.profile.megaDmg;
-      this.attackCooldown = 56;
+      this.attackCooldown = 50;
       this.vx = this.facing * 10;
       playSfx('mega');
       if (navigator.vibrate) navigator.vibrate([50, 30, 70]);
@@ -1258,7 +1402,7 @@ class Fighter {
       this.attackBox.width = 120;
       this.attackBox.height = 46;
       this.attackBox.damage = this.profile.sp1Dmg;
-      this.attackCooldown = 34;
+      this.attackCooldown = 30;
       playSfx('sp1');
       this.attackBox.active = true;
       this.attackBox.hasHit = false;
@@ -1274,7 +1418,7 @@ class Fighter {
       this.attackBox.width = 135;
       this.attackBox.height = 58;
       this.attackBox.damage = this.profile.sp2Dmg;
-      this.attackCooldown = 42;
+      this.attackCooldown = 36;
       this.vx = this.facing * 11;
       playSfx('sp2');
       this.attackBox.active = true;
@@ -1290,7 +1434,7 @@ class Fighter {
       this.attackBox.width = moveTag === 'crouchKick' ? 88 : 78;
       this.attackBox.height = 38;
       this.attackBox.damage = this.profile.kickDmg + (moveTag === 'jumpKick' ? 2 : 0);
-      this.attackCooldown = 25;
+      this.attackCooldown = 22;
       playSfx('kick');
       this.attackBox.active = true;
       this.attackBox.hasHit = false;
@@ -1307,7 +1451,7 @@ class Fighter {
       this.attackBox.width = 62;
       this.attackBox.height = 40;
       this.attackBox.damage = this.profile.lightDmg;
-      this.attackCooldown = 19;
+      this.attackCooldown = 16;
       playSfx('light');
       setTimeout(() => { this.attackBox.active = false; }, 135);
     } else {
@@ -1316,7 +1460,7 @@ class Fighter {
       this.attackBox.width = 84;
       this.attackBox.height = 45;
       this.attackBox.damage = this.profile.heavyDmg;
-      this.attackCooldown = 35;
+      this.attackCooldown = 30;
       playSfx('heavy');
       setTimeout(() => { this.attackBox.active = false; }, 205);
     }
@@ -1359,6 +1503,17 @@ class Fighter {
     if (this.attackCooldown > 0) this.attackCooldown--;
     if (this.dashCooldown > 0) this.dashCooldown--;
     if (this.hitstun > 0) this.hitstun--;
+
+    if (this.id === 'p1' && bufferTimer > 0) {
+      bufferTimer--;
+      if (this.attackCooldown === 0 && this.hitstun === 0 && bufferedAttack) {
+        const nextAtk = bufferedAttack;
+        bufferedAttack = null;
+        this.attack(nextAtk);
+      } else if (bufferTimer === 0) {
+        bufferedAttack = null;
+      }
+    }
 
     if (this.historyTimer > 0) {
       this.historyTimer--;
@@ -1444,7 +1599,7 @@ class Fighter {
 
 let p1, p2;
 
-// --- CONTROLES TÁCTILES (8 DIRECCIONES + ACCIONES) Y TECLADO ---
+// --- CONTROLES TÁCTILES (8 DIRECCIONES + GOLPES BASE) Y TECLADO ---
 function bindTouch(id, onStart, onEnd) {
   const btn = document.getElementById(id);
   btn.addEventListener('touchstart', (e) => { e.preventDefault(); btn.classList.add('active'); onStart(); });
@@ -1465,21 +1620,27 @@ function bindTouch(id, onStart, onEnd) {
 });
 
 bindTouch('btn-dash', () => p1 && p1.dash());
-bindTouch('btn-light', () => p1 && p1.attack('light'));
-bindTouch('btn-kick', () => p1 && p1.attack('kick'));
-bindTouch('btn-heavy', () => p1 && p1.attack('heavy'));
-bindTouch('btn-sp1', () => p1 && p1.attack('sp1'));
-bindTouch('btn-sp2', () => p1 && p1.attack('sp2'));
-bindTouch('btn-mega', () => p1 && p1.attack('mega'));
+bindTouch('btn-light', () => resolveDirectionalSpecialOrAttack('light'));
+bindTouch('btn-kick', () => resolveDirectionalSpecialOrAttack('kick'));
+bindTouch('btn-heavy', () => resolveDirectionalSpecialOrAttack('heavy'));
 bindTouch('btn-block', () => { if (p1) p1.isBlocking = true; }, () => { if (p1) p1.isBlocking = false; });
 
 window.addEventListener('keydown', (e) => {
   if (!p1 || !gameRunning) return;
   const k = e.key.toLowerCase();
 
-  if (k === 'a' || e.key === 'ArrowLeft') dirState.left = true;
-  if (k === 'd' || e.key === 'ArrowRight') dirState.right = true;
-  if (k === 's' || e.key === 'ArrowDown') dirState.down = true;
+  if (k === 'a' || e.key === 'ArrowLeft') {
+    dirState.left = true;
+    recordDirToken('left');
+  }
+  if (k === 'd' || e.key === 'ArrowRight') {
+    dirState.right = true;
+    recordDirToken('right');
+  }
+  if (k === 's' || e.key === 'ArrowDown') {
+    dirState.down = true;
+    recordDirToken('down');
+  }
   if (k === 'w' || e.key === 'ArrowUp') {
     dirState.up = true;
     p1.jump();
@@ -1490,27 +1651,15 @@ window.addEventListener('keydown', (e) => {
 
   if (k === 'j' || k === 'z' || e.key === 'Enter') {
     e.preventDefault();
-    p1.attack('light');
+    resolveDirectionalSpecialOrAttack('light');
   }
   if (k === 'i' || k === 'v') {
     e.preventDefault();
-    p1.attack('kick');
+    resolveDirectionalSpecialOrAttack('kick');
   }
   if (k === 'k' || k === 'x' || e.key === 'Shift') {
     e.preventDefault();
-    p1.attack('heavy');
-  }
-  if (k === 'o' || k === 'f') {
-    e.preventDefault();
-    p1.attack('sp1');
-  }
-  if (k === 'p' || k === 'g') {
-    e.preventDefault();
-    p1.attack('sp2');
-  }
-  if (k === 'u' || k === 'c' || e.code === 'Space') {
-    e.preventDefault();
-    p1.attack('mega');
+    resolveDirectionalSpecialOrAttack('heavy');
   }
 });
 
@@ -1637,6 +1786,9 @@ function initRound(roundNum) {
   currentRound = roundNum;
   roundActive = false;
   matchEndedVisual = false;
+  dirHistory = [];
+  bufferedAttack = null;
+  bufferTimer = 0;
   timer = 60;
   document.getElementById('timer').textContent = timer;
 
@@ -1843,6 +1995,11 @@ function loop() {
 
   drawStageBackground(selectedStage);
 
+  if (dirHistoryDecay > 0) {
+    dirHistoryDecay--;
+    if (dirHistoryDecay === 0) dirHistory = [];
+  }
+
   if (roundActive && p1.hitstun <= 0 && !p1.isBlocking && !p1.isDashing) {
     p1.isCrouching = p1.isGrounded && dirState.down;
     if (!p1.isCrouching) {
@@ -1869,8 +2026,6 @@ function loop() {
   p2EnergyEl.style.width = `${p2.energy}%`;
   p1EnergyEl.classList.toggle('mega-ready', p1.energy >= MEGA_MIN_ENERGY);
   p2EnergyEl.classList.toggle('mega-ready', p2.energy >= MEGA_MIN_ENERGY);
-
-  document.getElementById('btn-mega').classList.toggle('disabled', p1.energy < MEGA_MIN_ENERGY);
 
   p1.draw();
   p2.draw();
