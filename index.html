@@ -34,6 +34,7 @@
       </div>
       <div class="auth-row">
         <button id="btn-login" class="btn-google" onclick="loginWithGoogle()">🔑 Entrar con Gmail</button>
+        <button id="btn-profile" class="btn-profile" onclick="openProfileModal()">👤 Perfil</button>
         <button id="btn-logout" class="btn-small hidden" onclick="logoutGoogle()">Cerrar sesión</button>
         <button class="btn-leaderboard" onclick="openLeaderboard()">🏆 Top 10</button>
       </div>
@@ -59,6 +60,60 @@
     </div>
   </div>
 
+  <!-- Pantalla / Modal de Perfil del Jugador -->
+  <div id="profile-modal" class="overlay hidden">
+    <div class="profile-panel">
+      <div class="profile-top-bar">
+        <h2>👤 PERFIL DE LUCHADOR</h2>
+        <button class="btn-small" onclick="closeProfileModal()">✖ Cerrar</button>
+      </div>
+
+      <div class="profile-identity">
+        <span id="profile-rank-badge" class="badge">BRONCE • 850 ELO</span>
+        <p id="profile-email-info" class="subtext">Modo Invitado (Local)</p>
+        <p id="profile-created-date" class="meta-date">Cuenta creada: --</p>
+      </div>
+
+      <div class="nickname-box">
+        <label for="nickname-input">NICKNAME PERSONALIZADO</label>
+        <div class="nickname-row">
+          <input type="text" id="nickname-input" maxlength="16" placeholder="Ej: ChronosZero">
+          <button class="btn-save" onclick="saveNickname()">💾 Guardar</button>
+        </div>
+        <p id="nickname-status" class="status-msg"></p>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">ELO ACTUAL</span>
+          <strong id="pstat-elo" class="stat-val accent">850</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">TOTAL PARTIDAS</span>
+          <strong id="pstat-total" class="stat-val">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">GANADAS</span>
+          <strong id="pstat-wins" class="stat-val win">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">PERDIDAS</span>
+          <strong id="pstat-losses" class="stat-val loss">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">% VICTORIA</span>
+          <strong id="pstat-winrate" class="stat-val">0%</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">MEJOR RACHA</span>
+          <strong id="pstat-best-streak" class="stat-val gold">0</strong>
+        </div>
+      </div>
+
+      <p class="streak-note">Racha activa actual: <strong id="pstat-current-streak">0</strong></p>
+    </div>
+  </div>
+
   <!-- Pantalla de Selección de Personaje y Escenario -->
   <div id="select-screen" class="overlay hidden">
     <div class="select-header">
@@ -68,10 +123,8 @@
     </div>
 
     <div class="select-layout">
-      <!-- 4 Tarjetas de Personajes -->
       <div id="roster-grid" class="roster-grid"></div>
 
-      <!-- Panel de Detalle, Maqueta Animada y 4 Escenarios -->
       <div class="detail-panel">
         <div class="preview-stage">
           <canvas id="previewCanvas" width="170" height="170"></canvas>

@@ -105,11 +105,20 @@ const RANKS = [
   { name: 'GRAN MASTER', min: 2600, color: '#ef4444' }
 ];
 
-let currentUser = null;
-let playerProfile = {
-  name: 'Invitado',
-  elo: parseInt(localStorage.getItem('arena_elo')) || 850
+const DEFAULT_LOCAL_STATS = {
+  nickname: 'Invitado',
+  customNicknameSet: false,
+  elo: parseInt(localStorage.getItem('arena_elo')) || 850,
+  wins: parseInt(localStorage.getItem('arena_wins')) || 0,
+  losses: parseInt(localStorage.getItem('arena_losses')) || 0,
+  currentStreak: parseInt(localStorage.getItem('arena_streak')) || 0,
+  bestStreak: parseInt(localStorage.getItem('arena_best_streak')) || 0,
+  createdAt: localStorage.getItem('arena_created_at') || new Date().toISOString()
 };
+localStorage.setItem('arena_created_at', DEFAULT_LOCAL_STATS.createdAt);
+
+let currentUser = null;
+let playerProfile = { ...DEFAULT_LOCAL_STATS };
 
 let selectedP1Char = 'chronos';
 let selectedP2Char = 'valkiria';
@@ -125,21 +134,267 @@ function getRankInfo(elo) {
   return current;
 }
 
+function formatCreatedDate(rawDate) {
+  if (!rawDate) return 'No disponible';
+  const dateObj = rawDate.toDate ? rawDate.toDate() : new Date(rawDate);
+  if (isNaN(dateObj.getTime())) return 'No disponible';
+  return dateObj.toLocaleDateString('es-CL', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
+function getDisplayNickname() {
+  if (playerProfile.customNicknameSet && playerProfile.nickname) {
+    return playerProfile.nickname;
+  }
+  return currentUser ? 'Sin nickname' : 'Invitado';
+}
+
 function updateProfileUI() {
   const rank = getRankInfo(playerProfile.elo);
+  const displayName = getDisplayNickname();
+
   const badge = document.getElementById('player-rank');
   badge.textContent = `${rank.name} • ${playerProfile.elo} ELO`;
   badge.style.background = rank.color;
+
   document.getElementById('hud-rank').textContent = `[${rank.name}]`;
   document.getElementById('player-name').textContent = currentUser
-    ? `${playerProfile.name} (${currentUser.email})`
-    : 'Modo Invitado • Guarda tu ELO con Gmail';
-  document.getElementById('p1-label').textContent = playerProfile.name.toUpperCase();
+    ? `${displayName} • ${currentUser.email}`
+    : `${displayName} • Crea tu nickname en Perfil`;
+  document.getElementById('p1-label').textContent = displayName.toUpperCase();
 }
 updateProfileUI();
 
+// --- PANTALLA / MODAL DE PERFIL Y NICKNAME ---
+function openProfileModal() {
+  const rank = getRankInfo(playerProfile.elo);
+  const totalMatches = (playerProfile.wins || 0) + (playerProfile.losses || 0);
+  const winrate = totalMatches > 0 ? Math.round((playerProfile.wins / totalMatches) * 100) : 0;
+
+  const pBadge = document.getElementById('profile-rank-badge');
+  pBadge.textContent = `${rank.name} • ${playerProfile.elo} ELO`;
+  pBadge.style.background = rank.color;
+
+  document.getElementById('profile-email-info').textContent = currentUser
+    ? `Correo vinculado: ${currentUser.email}`
+    : 'Sesión local (Inicia sesión con Gmail para respaldar en la nube)';
+
+  document.getElementById('profile-created-date').textContent =
+    `Cuenta creada: ${formatCreatedDate(playerProfile.createdAt)}`;
+
+  const nickInput = document.getElementById('nickname-input');
+  nickInput.value = playerProfile.customNicknameSet ? playerProfile.nickname : '';
+  nickInput.placeholder = currentUser
+    ? 'Escribe tu nickname (3-16 caracteres)'
+    : 'Elige tu nickname local';
+
+  document.getElementById('nickname-status').textContent = '';
+  document.getElementById('pstat-elo').textContent = playerProfile.elo;
+  document.getElementById('pstat-total').textContent = totalMatches;
+  document.getElementById('pstat-wins').textContent = playerProfile.wins || 0;
+  document.getElementById('pstat-losses').textContent = playerProfile.losses || 0;
+  document.getElementById('pstat-winrate').textContent = `${winrate}%`;
+  document.getElementById('pstat-best-streak').textContent = playerProfile.bestStreak || 0;
+  document.getElementById('pstat-current-streak').textContent = playerProfile.currentStreak || 0;
+
+  document.getElementById('profile-modal').classList.remove('hidden');
+}
+
+function closeProfileModal() {
+  document.getElementById('profile-modal').classList.add('hidden');
+}
+
+async function saveNickname() {
+  const raw = document.getElementById('nickname-input').value.trim().replace(/\s+/g, ' ');
+  const statusEl = document.getElementById('nickname-status');
+
+  if (raw.length < 3 || raw.length > 16) {
+    statusEl.style.color = '#f85149';
+    statusEl.textContent = 'El nickname debe tener entre 3 y 16 caracteres.';
+    return;
+  }
+
+  playerProfile.nickname = raw;
+  playerProfile.customNicknameSet = true;
+  localStorage.setItem('arena_nickname', raw);
+  updateProfileUI();
+
+  if (currentUser) {
+    try {
+      await db.collection('players').doc(currentUser.uid).set({
+        name: raw,
+        nickname: raw,
+        customNicknameSet: true,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+      statusEl.style.color = '#3fb950';
+      statusEl.textContent = '✓ Nickname guardado en tu perfil y ranking.';
+    } catch (err) {
+      statusEl.style.color = '#eab308';
+      statusEl.textContent = `Guardado local; error en nube: ${err.message}`;
+    }
+  } else {
+    statusEl.style.color = '#3fb950';
+    statusEl.textContent = '✓ Nickname actualizado en este dispositivo.';
+  }
+}
+
+// --- AUTENTICACIÓN CON GMAIL Y FIRESTORE ---
+function loginWithGoogle() {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(provider).catch((err) => {
+    alert('Error al iniciar sesión con Gmail: ' + err.message);
+  });
+}
+
+function logoutGoogle() {
+  auth.signOut();
+}
+
+auth.onAuthStateChanged(async (user) => {
+  currentUser = user;
+  if (user) {
+    document.getElementById('btn-login').classList.add('hidden');
+    document.getElementById('btn-logout').classList.remove('hidden');
+
+    const userRef = db.collection('players').doc(user.uid);
+    const snap = await userRef.get();
+
+    if (snap.exists) {
+      const data = snap.data();
+      const hasCustomNick = Boolean(data.customNicknameSet && (data.nickname || data.name));
+      playerProfile.customNicknameSet = hasCustomNick;
+      playerProfile.nickname = hasCustomNick ? (data.nickname || data.name) : '';
+      playerProfile.elo = data.elo ?? 850;
+      playerProfile.wins = data.wins ?? 0;
+      playerProfile.losses = data.losses ?? 0;
+      playerProfile.currentStreak = data.currentStreak ?? 0;
+      playerProfile.bestStreak = data.bestStreak ?? 0;
+      playerProfile.createdAt = data.createdAt || user.metadata?.creationTime || new Date().toISOString();
+
+      if (!data.createdAt) {
+        await userRef.set({ createdAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      }
+    } else {
+      const savedLocalNick = localStorage.getItem('arena_nickname');
+      const useLocalNick = Boolean(savedLocalNick && savedLocalNick.trim().length >= 3);
+      playerProfile.customNicknameSet = useLocalNick;
+      playerProfile.nickname = useLocalNick ? savedLocalNick.trim() : '';
+      playerProfile.elo = 850;
+      playerProfile.wins = 0;
+      playerProfile.losses = 0;
+      playerProfile.currentStreak = 0;
+      playerProfile.bestStreak = 0;
+      playerProfile.createdAt = new Date().toISOString();
+
+      await userRef.set({
+        name: useLocalNick ? playerProfile.nickname : 'Sin nickname',
+        nickname: playerProfile.nickname,
+        customNicknameSet: useLocalNick,
+        email: user.email,
+        elo: playerProfile.elo,
+        rank: getRankInfo(playerProfile.elo).name,
+        wins: 0,
+        losses: 0,
+        currentStreak: 0,
+        bestStreak: 0,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+  } else {
+    document.getElementById('btn-login').classList.remove('hidden');
+    document.getElementById('btn-logout').classList.add('hidden');
+    const localNick = localStorage.getItem('arena_nickname');
+    playerProfile = {
+      nickname: localNick || 'Invitado',
+      customNicknameSet: Boolean(localNick),
+      elo: parseInt(localStorage.getItem('arena_elo')) || 850,
+      wins: parseInt(localStorage.getItem('arena_wins')) || 0,
+      losses: parseInt(localStorage.getItem('arena_losses')) || 0,
+      currentStreak: parseInt(localStorage.getItem('arena_streak')) || 0,
+      bestStreak: parseInt(localStorage.getItem('arena_best_streak')) || 0,
+      createdAt: localStorage.getItem('arena_created_at') || new Date().toISOString()
+    };
+  }
+  updateProfileUI();
+});
+
+async function saveMatchResultToCloud(won) {
+  if (won) {
+    playerProfile.wins = (playerProfile.wins || 0) + 1;
+    playerProfile.currentStreak = (playerProfile.currentStreak || 0) + 1;
+    playerProfile.bestStreak = Math.max(playerProfile.bestStreak || 0, playerProfile.currentStreak);
+  } else {
+    playerProfile.losses = (playerProfile.losses || 0) + 1;
+    playerProfile.currentStreak = 0;
+  }
+
+  localStorage.setItem('arena_elo', playerProfile.elo);
+  localStorage.setItem('arena_wins', playerProfile.wins);
+  localStorage.setItem('arena_losses', playerProfile.losses);
+  localStorage.setItem('arena_streak', playerProfile.currentStreak);
+  localStorage.setItem('arena_best_streak', playerProfile.bestStreak);
+
+  if (!currentUser) return;
+
+  const userRef = db.collection('players').doc(currentUser.uid);
+  const labelName = getDisplayNickname();
+
+  await userRef.set({
+    name: labelName,
+    nickname: playerProfile.nickname,
+    customNicknameSet: playerProfile.customNicknameSet,
+    email: currentUser.email,
+    elo: playerProfile.elo,
+    rank: getRankInfo(playerProfile.elo).name,
+    wins: playerProfile.wins,
+    losses: playerProfile.losses,
+    currentStreak: playerProfile.currentStreak,
+    bestStreak: playerProfile.bestStreak,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+}
+
+// --- TABLA DE RANKING GLOBAL ---
+async function openLeaderboard() {
+  document.getElementById('leaderboard-modal').classList.remove('hidden');
+  const listEl = document.getElementById('leaderboard-list');
+  listEl.innerHTML = 'Cargando clasificación...';
+
+  try {
+    const snap = await db.collection('players').orderBy('elo', 'desc').limit(10).get();
+    if (snap.empty) {
+      listEl.innerHTML = '<p>Aún no hay jugadores registrados en el ranking.</p>';
+      return;
+    }
+    let html = '';
+    let pos = 1;
+    snap.forEach((doc) => {
+      const p = doc.data();
+      const r = getRankInfo(p.elo);
+      const shownName = (p.customNicknameSet && p.nickname) ? p.nickname : (p.name || 'Luchador');
+      html += `
+        <div class="lb-row">
+          <span><strong>#${pos}</strong> ${shownName}</span>
+          <span style="color:${r.color}; font-weight:bold;">${r.name} (${p.elo})</span>
+        </div>`;
+      pos++;
+    });
+    listEl.innerHTML = html;
+  } catch (e) {
+    listEl.innerHTML = `<p>Error cargando ranking: ${e.message}</p>`;
+  }
+}
+
+function closeLeaderboard() {
+  document.getElementById('leaderboard-modal').classList.add('hidden');
+}
+
 // --- MAQUETA DE SPRITE REUTILIZABLE (PREVIEW Y COMBATE) ---
-// En la etapa de sprites PNG, este método puede intercambiar entre maqueta y spriteSheet frame
 function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = {}) {
   const char = CHARACTERS[charKey] || CHARACTERS.chronos;
   const {
@@ -149,7 +404,6 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
     animTick = 0
   } = options;
 
-  // Respiración / bobbing sutil en maqueta
   const breathOffset = Math.sin(animTick * 0.12) * 3;
   const bodyY = y + breathOffset;
 
@@ -158,7 +412,6 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
     targetCtx.fillRect(x - facing * 16, bodyY + 6, w, h - 10);
   }
 
-  // Sombra en el suelo si se dibuja sobre escenario
   if (options.groundY) {
     targetCtx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     targetCtx.beginPath();
@@ -166,25 +419,20 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
     targetCtx.fill();
   }
 
-  // Piernas con leve movimiento alternado
   const legSwing = Math.sin(animTick * 0.14) * 3;
   targetCtx.fillStyle = hitstun > 0 ? '#ffffff' : '#1f2937';
   targetCtx.fillRect(x + 8, bodyY + h - 26 + legSwing * 0.4, 12, 26 - legSwing * 0.4);
   targetCtx.fillRect(x + w - 20, bodyY + h - 26 - legSwing * 0.4, 12, 26 + legSwing * 0.4);
 
-  // Torso (maqueta de personaje)
   targetCtx.fillStyle = hitstun > 0 ? '#ffffff' : char.color;
   targetCtx.fillRect(x + 4, bodyY + 24, w - 8, h - 46);
 
-  // Banda/detalle de energía en el pecho
   targetCtx.fillStyle = char.accent;
   targetCtx.fillRect(x + 12, bodyY + 34, w - 24, 6);
 
-  // Cabeza
   targetCtx.fillStyle = hitstun > 0 ? '#ffffff' : char.color;
   targetCtx.fillRect(x + 9, bodyY, w - 18, 24);
 
-  // Visor / ojos según dirección
   targetCtx.fillStyle = '#070a0f';
   const visorX = facing === 1 ? x + w - 23 : x + 9;
   targetCtx.fillRect(visorX, bodyY + 7, 14, 7);
@@ -192,7 +440,6 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
   const glowX = facing === 1 ? x + w - 15 : x + 11;
   targetCtx.fillRect(glowX, bodyY + 9, 5, 3);
 
-  // Escudo de bloqueo
   if (isBlocking) {
     targetCtx.strokeStyle = '#eab308';
     targetCtx.lineWidth = 3.5;
@@ -214,7 +461,6 @@ function openSelectScreen(mode) {
   };
   document.getElementById('select-mode-title').textContent = modeLabels[mode] || 'ELIGE TU LUCHADOR';
 
-  // Rival CPU aleatorio por defecto si no está fijado
   const keys = Object.keys(CHARACTERS);
   selectedP2Char = keys[Math.floor(Math.random() * keys.length)];
 
@@ -227,12 +473,10 @@ function openSelectScreen(mode) {
 function cancelSelection() {
   stopPreviewLoop();
   document.getElementById('select-screen').classList.add('hidden');
-  if (pendingMode === 'online') {
-    if (onlineRoomRef) {
-      onlineRoomRef.off();
-      if (onlineRole === 'host') onlineRoomRef.remove();
-      onlineRoomRef = null;
-    }
+  if (pendingMode === 'online' && onlineRoomRef) {
+    onlineRoomRef.off();
+    if (onlineRole === 'host') onlineRoomRef.remove();
+    onlineRoomRef = null;
   }
   document.getElementById('menu-screen').classList.remove('hidden');
 }
@@ -294,8 +538,6 @@ function startPreviewLoop() {
   function drawPreview() {
     previewTick++;
     previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
-
-    // Piso de la maqueta
     previewCtx.fillStyle = '#1f2937';
     previewCtx.fillRect(15, 148, 140, 4);
 
@@ -349,7 +591,6 @@ function drawStageBackground(stageId) {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, GROUND_Y);
 
-    // Silueta urbana y luces neón
     ctx.fillStyle = '#0e0b24';
     [40, 140, 260, 420, 560, 700].forEach((bx, i) => {
       const bw = 75 + (i % 2) * 25;
@@ -376,7 +617,6 @@ function drawStageBackground(stageId) {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, GROUND_Y);
 
-    // Disco solar al fondo y columnas del templo
     ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
     ctx.beginPath();
     ctx.arc(w / 2, 180, 95, 0, Math.PI * 2);
@@ -400,7 +640,6 @@ function drawStageBackground(stageId) {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, GROUND_Y);
 
-    // Arches / cadenas de forja
     ctx.strokeStyle = 'rgba(249, 115, 22, 0.22)';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -417,7 +656,6 @@ function drawStageBackground(stageId) {
     return;
   }
 
-  // Escenario por defecto: 'core' (Núcleo Chronos)
   const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
   grad.addColorStop(0, '#0b1220');
   grad.addColorStop(0.7, '#132238');
@@ -435,103 +673,6 @@ function drawStageBackground(stageId) {
   ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
   ctx.fillStyle = '#00f2fe';
   ctx.fillRect(0, GROUND_Y, w, 3);
-}
-
-// --- AUTENTICACIÓN CON GMAIL Y FIRESTORE ---
-function loginWithGoogle() {
-  const provider = new firebase.auth.GoogleAuthProvider();
-  auth.signInWithPopup(provider).catch((err) => {
-    alert('Error al iniciar sesión con Gmail: ' + err.message);
-  });
-}
-
-function logoutGoogle() {
-  auth.signOut();
-}
-
-auth.onAuthStateChanged(async (user) => {
-  currentUser = user;
-  if (user) {
-    document.getElementById('btn-login').classList.add('hidden');
-    document.getElementById('btn-logout').classList.remove('hidden');
-
-    const userRef = db.collection('players').doc(user.uid);
-    const snap = await userRef.get();
-
-    if (snap.exists) {
-      const data = snap.data();
-      playerProfile.name = data.name || user.displayName || 'Luchador';
-      playerProfile.elo = data.elo ?? 850;
-    } else {
-      playerProfile.name = user.displayName || user.email.split('@')[0];
-      playerProfile.elo = 850;
-      await userRef.set({
-        name: playerProfile.name,
-        email: user.email,
-        elo: playerProfile.elo,
-        rank: getRankInfo(playerProfile.elo).name,
-        wins: 0,
-        losses: 0,
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-    }
-  } else {
-    document.getElementById('btn-login').classList.remove('hidden');
-    document.getElementById('btn-logout').classList.add('hidden');
-    playerProfile.name = 'Invitado';
-    playerProfile.elo = parseInt(localStorage.getItem('arena_elo')) || 850;
-  }
-  updateProfileUI();
-});
-
-async function saveMatchResultToCloud(won) {
-  localStorage.setItem('arena_elo', playerProfile.elo);
-  if (!currentUser) return;
-
-  const userRef = db.collection('players').doc(currentUser.uid);
-  await userRef.set({
-    name: playerProfile.name,
-    email: currentUser.email,
-    elo: playerProfile.elo,
-    rank: getRankInfo(playerProfile.elo).name,
-    wins: firebase.firestore.FieldValue.increment(won ? 1 : 0),
-    losses: firebase.firestore.FieldValue.increment(won ? 0 : 1),
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-  }, { merge: true });
-}
-
-// --- TABLA DE RANKING GLOBAL ---
-async function openLeaderboard() {
-  document.getElementById('leaderboard-modal').classList.remove('hidden');
-  const listEl = document.getElementById('leaderboard-list');
-  listEl.innerHTML = 'Cargando clasificación...';
-
-  try {
-    const snap = await db.collection('players').orderBy('elo', 'desc').limit(10).get();
-    if (snap.empty) {
-      listEl.innerHTML = '<p>Aún no hay jugadores registrados en el ranking.</p>';
-      return;
-    }
-    let html = '';
-    let pos = 1;
-    snap.forEach((doc) => {
-      const p = doc.data();
-      const r = getRankInfo(p.elo);
-      html += `
-        <div class="lb-row">
-          <span><strong>#${pos}</strong> ${p.name}</span>
-          <span style="color:${r.color}; font-weight:bold;">${r.name} (${p.elo})</span>
-        </div>`;
-      pos++;
-    });
-    listEl.innerHTML = html;
-  } catch (e) {
-    listEl.innerHTML = `<p>Error cargando ranking: ${e.message}</p>`;
-  }
-}
-
-function closeLeaderboard() {
-  document.getElementById('leaderboard-modal').classList.add('hidden');
 }
 
 // --- MODO 1 VS 1 ONLINE (REALTIME DATABASE) ---
@@ -569,7 +710,7 @@ function createOnlineRoom() {
   onlineRoomRef.set({
     status: 'waiting',
     stage: selectedStage,
-    host: { name: playerProfile.name, char: selectedP1Char, ready: false, x: 180, y: 300, hp: 100, energy: 0, facing: 1, attacking: false, blocking: false },
+    host: { name: getDisplayNickname(), char: selectedP1Char, ready: false, x: 180, y: 300, hp: 100, energy: 0, facing: 1, attacking: false, blocking: false },
     guest: null
   });
 
@@ -614,7 +755,7 @@ function joinOnlineRoom() {
     selectedStage = data.stage || 'core';
     onlineRoomRef.update({
       status: 'playing',
-      guest: { name: playerProfile.name, char: selectedP1Char, ready: false, x: 620, y: 300, hp: 100, energy: 0, facing: -1, attacking: false, blocking: false }
+      guest: { name: getDisplayNickname(), char: selectedP1Char, ready: false, x: 620, y: 300, hp: 100, energy: 0, facing: -1, attacking: false, blocking: false }
     });
     document.getElementById('online-modal').classList.add('hidden');
     openSelectScreen('online');
