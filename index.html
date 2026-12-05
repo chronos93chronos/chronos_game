@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Arena 2D - Prototipo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Aviso para girar el celular -->
+  <div id="rotate-warning">
+    <div class="rotate-box">
+      <span>📱🔄</span>
+      <p>Gira tu celular en horizontal para jugar</p>
+    </div>
+  </div>
+
+  <!-- Menú Principal -->
+  <div id="menu-screen" class="overlay">
+    <h1>ARENA 2D</h1>
+    <div class="player-card">
+      <span id="player-rank" class="badge">BRONCE • 850 ELO</span>
+      <p id="player-name">Jugador Invitado (Listo para Gmail)</p>
+    </div>
+
+    <div class="menu-buttons">
+      <button onclick="startGame('training')">🥋 Entrenamiento</button>
+      <button onclick="startGame('cpu')">🤖 Pelea VS CPU</button>
+      <button onclick="startGame('ranked')">🏆 Ranking (ELO)</button>
+      <button class="btn-disabled" onclick="alert('Se activará en el Paso 2 al conectar Firebase')">⚔️ 1 VS 1 Online (Paso 2)</button>
+    </div>
+  </div>
+
+  <!-- Pantalla de Juego -->
+  <div id="game-container" class="hidden">
+    <!-- HUD Superior -->
+    <div id="hud">
+      <div class="bar-group">
+        <div class="player-info">TÚ <span id="hud-rank"></span></div>
+        <div class="health-bar"><div id="p1-health" class="health-fill"></div></div>
+      </div>
+      <div id="timer">60</div>
+      <div class="bar-group right">
+        <div class="player-info" id="p2-name">CPU</div>
+        <div class="health-bar"><div id="p2-health" class="health-fill enemy"></div></div>
+      </div>
+    </div>
+
+    <!-- Botones de utilidad en partida -->
+    <div id="top-controls">
+      <button onclick="toggleHitboxes()" id="btn-hitbox">👁️ Hitboxes: ON</button>
+      <button onclick="returnToMenu()">✖ Salir</button>
+    </div>
+
+    <!-- Panel extra solo para Entrenamiento -->
+    <div id="training-controls" class="hidden">
+      <button onclick="setDummyMode('idle')">Dummy: Quieto</button>
+      <button onclick="setDummyMode('block')">Dummy: Bloqueo</button>
+      <button onclick="setDummyMode('jump')">Dummy: Saltar</button>
+    </div>
+
+    <!-- Canvas del Juego -->
+    <canvas id="gameCanvas" width="854" height="480"></canvas>
+
+    <!-- Controles Táctiles para Celular -->
+    <div id="touch-controls">
+      <div class="dpad">
+        <button id="btn-left" class="touch-btn">◀</button>
+        <button id="btn-right" class="touch-btn">▶</button>
+        <button id="btn-up" class="touch-btn jump">▲</button>
+      </div>
+      <div class="actions">
+        <button id="btn-block" class="touch-btn block">🛡️</button>
+        <button id="btn-light" class="touch-btn light">👊</button>
+        <button id="btn-heavy" class="touch-btn heavy">💥</button>
+      </div>
+    </div>
+
+    <!-- Mensaje Fin de Combate -->
+    <div id="result-screen" class="overlay hidden">
+      <h2 id="result-title">¡VICTORIA!</h2>
+      <p id="result-elo">+24 ELO</p>
+      <button onclick="returnToMenu()">Volver al Menú</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
