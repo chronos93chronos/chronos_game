@@ -17,27 +17,94 @@
     </div>
   </div>
 
-  <!-- Menú Principal -->
-  <div id="menu-screen" class="overlay">
-    <h1>CHRONOS ARENA 2D</h1>
+  <!-- Menú Principal Estilo Fighting Game -->
+  <div id="menu-screen" class="overlay menu-hero">
+    <div class="hero-glow"></div>
+
+    <header class="hero-header">
+      <span class="hero-tag">ARCADE COMPETITIVO • 2D</span>
+      <h1>CHRONOS ARENA</h1>
+      <p class="hero-subtitle">COMBOS • DASH • SÚPER ATAQUE • 1V1 ONLINE</p>
+    </header>
 
     <div class="player-card">
-      <span id="player-rank" class="badge">BRONCE • 850 ELO</span>
-      <p id="player-name">Modo Invitado</p>
+      <div class="player-top">
+        <span id="player-rank" class="badge">BRONCE • 850 ELO</span>
+        <p id="player-name">Modo Invitado</p>
+      </div>
       <div class="auth-row">
         <button id="btn-login" class="btn-google" onclick="loginWithGoogle()">🔑 Entrar con Gmail</button>
         <button id="btn-logout" class="btn-small hidden" onclick="logoutGoogle()">Cerrar sesión</button>
+        <button class="btn-leaderboard" onclick="openLeaderboard()">🏆 Top 10</button>
       </div>
     </div>
 
     <div class="menu-buttons">
-      <button onclick="startGame('training')">🥋 Entrenamiento</button>
-      <button onclick="startGame('cpu')">🤖 Pelea VS CPU</button>
-      <button onclick="startGame('ranked')">🏆 Ranking (ELO)</button>
-      <button onclick="openOnlineModal()">⚔️ 1 VS 1 Online</button>
+      <button class="mode-btn" onclick="openSelectScreen('training')">
+        <span class="mode-icon">🥋</span>
+        <span>Entrenamiento</span>
+      </button>
+      <button class="mode-btn" onclick="openSelectScreen('cpu')">
+        <span class="mode-icon">🤖</span>
+        <span>VS CPU</span>
+      </button>
+      <button class="mode-btn featured" onclick="openSelectScreen('ranked')">
+        <span class="mode-icon">⚡</span>
+        <span>Ranking ELO</span>
+      </button>
+      <button class="mode-btn" onclick="openOnlineModal()">
+        <span class="mode-icon">⚔️</span>
+        <span>1 VS 1 Online</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Pantalla de Selección de Personaje y Escenario -->
+  <div id="select-screen" class="overlay hidden">
+    <div class="select-header">
+      <button class="btn-small" onclick="cancelSelection()">◀ Volver</button>
+      <h2 id="select-mode-title">ELIGE TU LUCHADOR</h2>
+      <span id="select-status-badge" class="stage-pill">JUGADOR 1</span>
     </div>
 
-    <button class="btn-leaderboard" onclick="openLeaderboard()">📊 Ver Tabla Top 10 Global</button>
+    <div class="select-layout">
+      <!-- 4 Tarjetas de Personajes -->
+      <div id="roster-grid" class="roster-grid"></div>
+
+      <!-- Panel de Detalle, Maqueta Animada y 4 Escenarios -->
+      <div class="detail-panel">
+        <div class="preview-stage">
+          <canvas id="previewCanvas" width="170" height="170"></canvas>
+          <div class="preview-meta">
+            <h3 id="preview-name">CHRONOS</h3>
+            <span id="preview-role" class="role-tag">EQUILIBRADO</span>
+            <p id="preview-bio" class="bio-text"></p>
+          </div>
+        </div>
+
+        <div class="stats-box">
+          <div class="stat-row">
+            <span>VELOCIDAD</span>
+            <div class="stat-track"><div id="stat-spd" class="stat-bar spd"></div></div>
+          </div>
+          <div class="stat-row">
+            <span>ATAQUE</span>
+            <div class="stat-track"><div id="stat-atk" class="stat-bar atk"></div></div>
+          </div>
+          <div class="stat-row">
+            <span>DEFENSA</span>
+            <div class="stat-track"><div id="stat-def" class="stat-bar def"></div></div>
+          </div>
+        </div>
+
+        <div class="stage-selector">
+          <div class="stage-label">ESCENARIO DE BATALLA</div>
+          <div id="stage-grid" class="stage-grid"></div>
+        </div>
+
+        <button id="btn-confirm-fight" class="btn-fight" onclick="confirmSelection()">🔥 INICIAR COMBATE</button>
+      </div>
+    </div>
   </div>
 
   <!-- Modal 1 VS 1 Online -->
@@ -73,7 +140,6 @@
 
   <!-- Pantalla de Juego -->
   <div id="game-container" class="hidden">
-    <!-- HUD Superior -->
     <div id="hud">
       <div class="bar-group">
         <div class="player-info">
@@ -96,7 +162,6 @@
       </div>
     </div>
 
-    <!-- Anuncio de Ronda / Combos -->
     <div id="round-banner" class="hidden">ROUND 1</div>
     <div id="combo-p1" class="combo-tag left hidden">2 HITS!</div>
     <div id="combo-p2" class="combo-tag right hidden">2 HITS!</div>

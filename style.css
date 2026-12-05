@@ -9,7 +9,7 @@
 }
 
 html, body {
-  background: #0d1117;
+  background: #070a0f;
   color: #fff;
   overflow: hidden;
   width: 100vw;
@@ -24,7 +24,7 @@ html, body {
   display: none;
   position: fixed;
   inset: 0;
-  background: #0d1117;
+  background: #070a0f;
   z-index: 9999;
   justify-content: center;
   align-items: center;
@@ -40,95 +40,347 @@ html, body {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(13, 17, 23, 0.94);
+  background: radial-gradient(circle at top, #121c2d 0%, #070a0f 75%);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   z-index: 100;
-  gap: 12px;
-  padding: 15px;
+  gap: 10px;
+  padding: 12px 18px;
+}
+
+/* Menú Principal Moderno */
+.menu-hero {
+  position: fixed;
+  overflow: hidden;
+}
+
+.hero-glow {
+  position: absolute;
+  width: 520px;
+  height: 240px;
+  top: -40px;
+  background: radial-gradient(circle, rgba(0, 242, 254, 0.22), rgba(56, 139, 253, 0.08), transparent 70%);
+  filter: blur(20px);
+  pointer-events: none;
+}
+
+.hero-header {
+  text-align: center;
+  z-index: 2;
+}
+
+.hero-tag {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #00f2fe;
+  background: rgba(0, 242, 254, 0.1);
+  border: 1px solid rgba(0, 242, 254, 0.35);
+  padding: 2px 10px;
+  border-radius: 999px;
+  margin-bottom: 4px;
 }
 
 h1 {
-  font-size: 2.1rem;
+  font-size: clamp(1.7rem, 4.2vw, 2.7rem);
+  font-weight: 900;
+  font-style: italic;
   letter-spacing: 3px;
-  background: linear-gradient(90deg, #00f2fe, #4facfe);
+  background: linear-gradient(90deg, #ffffff 0%, #00f2fe 55%, #4facfe 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 25px rgba(0, 242, 254, 0.25);
+}
+
+.hero-subtitle {
+  font-size: 0.72rem;
+  letter-spacing: 2px;
+  color: #8b949e;
+  margin-top: 2px;
 }
 
 .subtext { color: #8b949e; font-size: 0.9rem; text-align: center; }
 
 .player-card {
-  background: #161b22;
-  border: 1px solid #30363d;
-  padding: 10px 20px;
+  background: rgba(22, 27, 34, 0.85);
+  border: 1px solid rgba(79, 172, 254, 0.3);
+  backdrop-filter: blur(8px);
+  padding: 8px 16px;
   border-radius: 12px;
-  text-align: center;
-  width: 90%;
-  max-width: 420px;
+  width: min(92vw, 520px);
+  z-index: 2;
+}
+
+.player-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .badge {
   display: inline-block;
   background: #cd7f32;
   color: #fff;
-  font-weight: bold;
-  font-size: 0.85rem;
-  padding: 3px 12px;
+  font-weight: 800;
+  font-size: 0.78rem;
+  padding: 2px 10px;
   border-radius: 20px;
-  margin-bottom: 5px;
+}
+
+#player-name {
+  font-size: 0.8rem;
+  color: #c9d1d9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 310px;
 }
 
 .auth-row {
-  margin-top: 8px;
+  margin-top: 6px;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 
 .btn-google {
-  background: #1f6feb;
-  border-color: #388bfd;
-  padding: 8px 16px;
-  font-size: 0.9rem;
+  background: linear-gradient(135deg, #1f6feb, #00c6ff);
+  border: none;
+  padding: 6px 13px;
+  font-size: 0.8rem;
 }
 
 .btn-small {
-  padding: 7px 14px;
-  font-size: 0.82rem;
+  padding: 6px 12px;
+  font-size: 0.78rem;
   background: #21262d;
 }
 
 .btn-leaderboard {
-  padding: 9px 18px;
-  font-size: 0.88rem;
-  background: #161b22;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  background: rgba(234, 179, 8, 0.12);
   border-color: #eab308;
-  color: #eab308;
+  color: #facc15;
 }
 
 .menu-buttons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
-  width: 90%;
-  max-width: 500px;
+  width: min(94vw, 680px);
+  z-index: 2;
 }
+
+.mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px 8px;
+  background: rgba(22, 27, 34, 0.9);
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  transition: transform 0.12s, border-color 0.12s;
+}
+
+.mode-btn:hover {
+  border-color: #00f2fe;
+  transform: translateY(-2px);
+}
+
+.mode-btn.featured {
+  border-color: #388bfd;
+  background: linear-gradient(160deg, rgba(31, 111, 235, 0.25), rgba(22, 27, 34, 0.95));
+}
+
+.mode-icon { font-size: 1.4rem; }
 
 button {
   background: #21262d;
   color: #fff;
   border: 1px solid #30363d;
-  padding: 12px;
+  padding: 10px 14px;
   border-radius: 10px;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: bold;
   cursor: pointer;
 }
 
 button:active { background: #388bfd; }
+
+/* Pantalla de Selección de Personaje y Escenario */
+.select-header {
+  width: min(96vw, 820px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.select-header h2 {
+  font-size: 1.15rem;
+  letter-spacing: 2px;
+  color: #00f2fe;
+}
+
+.stage-pill {
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 139, 253, 0.2);
+  border: 1px solid #388bfd;
+  color: #79c0ff;
+}
+
+.select-layout {
+  width: min(96vw, 820px);
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.roster-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.char-card {
+  background: rgba(22, 27, 34, 0.9);
+  border: 2px solid #30363d;
+  border-radius: 12px;
+  padding: 8px 10px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.char-card.active {
+  border-color: #00f2fe;
+  box-shadow: 0 0 14px rgba(0, 242, 254, 0.28);
+  background: rgba(19, 38, 58, 0.95);
+}
+
+.char-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.char-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.char-card-name { font-size: 0.92rem; font-weight: 900; }
+.char-card-role { font-size: 0.68rem; color: #8b949e; text-transform: uppercase; letter-spacing: 1px; }
+
+.detail-panel {
+  background: rgba(22, 27, 34, 0.92);
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.preview-stage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #0d1117;
+  border: 1px solid #21262d;
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+
+#previewCanvas {
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  background: radial-gradient(circle at bottom, #1f2937, #090d14);
+  flex-shrink: 0;
+}
+
+.preview-meta h3 { font-size: 1rem; font-weight: 900; }
+.role-tag {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #00f2fe;
+  letter-spacing: 1px;
+  margin-bottom: 3px;
+}
+.bio-text { font-size: 0.74rem; color: #c9d1d9; line-height: 1.25; }
+
+.stats-box { display: flex; flex-direction: column; gap: 5px; }
+.stat-row {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #8b949e;
+}
+.stat-track {
+  height: 7px;
+  background: #0d1117;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid #21262d;
+}
+.stat-bar { height: 100%; width: 50%; transition: width 0.2s ease; }
+.stat-bar.spd { background: linear-gradient(90deg, #00f2fe, #4facfe); }
+.stat-bar.atk { background: linear-gradient(90deg, #f97316, #ef4444); }
+.stat-bar.def { background: linear-gradient(90deg, #22c55e, #eab308); }
+
+.stage-label { font-size: 0.68rem; font-weight: 800; color: #8b949e; letter-spacing: 1px; margin-bottom: 4px; }
+.stage-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.stage-btn {
+  padding: 5px 7px;
+  font-size: 0.7rem;
+  border-radius: 7px;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  color: #c9d1d9;
+  text-align: center;
+}
+
+.stage-btn.active {
+  border-color: #eab308;
+  color: #facc15;
+  background: rgba(234, 179, 8, 0.12);
+}
+
+.btn-fight {
+  background: linear-gradient(90deg, #2563eb, #00c6ff);
+  border: none;
+  padding: 9px;
+  font-size: 0.9rem;
+  letter-spacing: 1px;
+}
 
 /* Modales Online y Ranking */
 .online-box, .leaderboard-box {
@@ -195,13 +447,13 @@ button:active { background: #388bfd; }
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
-canvas {
+#gameCanvas {
   width: 100%;
   height: 100%;
   max-width: 100vw;
   max-height: 100dvh;
   object-fit: contain;
-  background: linear-gradient(180deg, #161b22 0%, #0d1117 100%);
+  background: #0d1117;
 }
 
 /* HUD */
@@ -218,7 +470,7 @@ canvas {
 
 .bar-group { width: 41%; }
 .bar-group.right { text-align: right; }
-.player-info { font-size: 0.82rem; font-weight: bold; margin-bottom: 3px; color: #8b949e; }
+.player-info { font-size: 0.82rem; font-weight: bold; margin-bottom: 3px; color: #e6edf3; text-shadow: 0 1px 4px #000; }
 
 .round-dots { display: inline-flex; gap: 4px; margin: 0 6px; }
 .round-dots .dot {
@@ -234,7 +486,7 @@ canvas {
 .health-bar {
   width: 100%;
   height: 16px;
-  background: #30363d;
+  background: rgba(13, 17, 23, 0.8);
   border-radius: 8px;
   overflow: hidden;
   border: 2px solid #484f58;
@@ -248,11 +500,10 @@ canvas {
 }
 .health-fill.enemy { background: linear-gradient(90deg, #f85149, #da3633); float: right; }
 
-/* Barra de Energía / Súper */
 .energy-bar {
   width: 75%;
   height: 8px;
-  background: #21262d;
+  background: rgba(13, 17, 23, 0.8);
   border-radius: 4px;
   overflow: hidden;
   margin-top: 4px;
@@ -275,13 +526,12 @@ canvas {
 #timer {
   font-size: 1.7rem;
   font-weight: 900;
-  background: #161b22;
+  background: rgba(22, 27, 34, 0.85);
   padding: 4px 14px;
   border-radius: 8px;
   border: 1px solid #30363d;
 }
 
-/* Banner de Ronda y Combos */
 #round-banner {
   position: absolute;
   top: 38%;
@@ -388,4 +638,11 @@ canvas {
   opacity: 0.3;
   box-shadow: none;
   background: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 700px) {
+  .menu-buttons { grid-template-columns: repeat(2, 1fr); }
+  .select-layout { grid-template-columns: 1fr; gap: 8px; }
+  .detail-panel { padding: 8px 10px; gap: 6px; }
+  #previewCanvas { width: 72px; height: 72px; }
 }

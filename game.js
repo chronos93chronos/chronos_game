@@ -16,6 +16,84 @@ const rtdb = firebase.database();
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
+const previewCanvas = document.getElementById('previewCanvas');
+const previewCtx = previewCanvas.getContext('2d');
+
+// --- ROSTER DE 4 PERSONAJES CON MAQUETA DE SPRITE ---
+const CHARACTERS = {
+  chronos: {
+    id: 'chronos',
+    name: 'CHRONOS',
+    role: 'EQUILIBRADO',
+    bio: 'Guardián del tiempo con control sólido, ritmo estable y gran versatilidad.',
+    color: '#388bfd',
+    accent: '#00f2fe',
+    maxHp: 105,
+    moveSpeed: 6.2,
+    dashSpeed: 18,
+    lightDmg: 8,
+    heavyDmg: 16,
+    superDmg: 32,
+    defenseMult: 1.0,
+    stats: { spd: 72, atk: 72, def: 72 }
+  },
+  valkiria: {
+    id: 'valkiria',
+    name: 'VALKIRIA',
+    role: 'VELOZ / RUSH',
+    bio: 'Ataques ágiles, dash relámpago y presión constante para dominar el espacio.',
+    color: '#ec4899',
+    accent: '#f472b6',
+    maxHp: 92,
+    moveSpeed: 7.6,
+    dashSpeed: 21,
+    lightDmg: 7,
+    heavyDmg: 14,
+    superDmg: 30,
+    defenseMult: 1.1,
+    stats: { spd: 96, atk: 66, def: 55 }
+  },
+  titan: {
+    id: 'titan',
+    name: 'TITÁN',
+    role: 'PESADO / TANQUE',
+    bio: 'Alta resistencia, golpes devastadores y Súper demoledor a costa de menor velocidad.',
+    color: '#f97316',
+    accent: '#facc15',
+    maxHp: 125,
+    moveSpeed: 5.0,
+    dashSpeed: 15,
+    lightDmg: 10,
+    heavyDmg: 21,
+    superDmg: 38,
+    defenseMult: 0.82,
+    stats: { spd: 48, atk: 95, def: 94 }
+  },
+  sombra: {
+    id: 'sombra',
+    name: 'SOMBRA',
+    role: 'TÉCNICO / CRÍTICO',
+    bio: 'Precisión quirúrgica, excelente movilidad y castigo alto en golpes fuertes y Súper.',
+    color: '#a855f7',
+    accent: '#c084fc',
+    maxHp: 100,
+    moveSpeed: 6.8,
+    dashSpeed: 19.5,
+    lightDmg: 9,
+    heavyDmg: 18,
+    superDmg: 35,
+    defenseMult: 0.96,
+    stats: { spd: 82, atk: 84, def: 65 }
+  }
+};
+
+// --- 4 ESCENARIOS DE PELEA ---
+const STAGES = [
+  { id: 'core', name: 'Núcleo Chronos', tag: '⚡' },
+  { id: 'neon', name: 'Azotea Neón', tag: '🌃' },
+  { id: 'solar', name: 'Templo Solar', tag: '☀️' },
+  { id: 'abyss', name: 'Forja Abismal', tag: '🔥' }
+];
 
 // --- CONFIGURACIÓN DE RANGOS (6 NIVELES) ---
 const RANKS = [
@@ -33,6 +111,12 @@ let playerProfile = {
   elo: parseInt(localStorage.getItem('arena_elo')) || 850
 };
 
+let selectedP1Char = 'chronos';
+let selectedP2Char = 'valkiria';
+let selectedStage = 'core';
+let pendingMode = 'cpu';
+let previewAnimId = null;
+
 function getRankInfo(elo) {
   let current = RANKS[0];
   for (let r of RANKS) {
@@ -49,10 +133,309 @@ function updateProfileUI() {
   document.getElementById('hud-rank').textContent = `[${rank.name}]`;
   document.getElementById('player-name').textContent = currentUser
     ? `${playerProfile.name} (${currentUser.email})`
-    : 'Modo Invitado (Inicia sesión para guardar en la nube)';
+    : 'Modo Invitado • Guarda tu ELO con Gmail';
   document.getElementById('p1-label').textContent = playerProfile.name.toUpperCase();
 }
 updateProfileUI();
+
+// --- MAQUETA DE SPRITE REUTILIZABLE (PREVIEW Y COMBATE) ---
+// En la etapa de sprites PNG, este método puede intercambiar entre maqueta y spriteSheet frame
+function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = {}) {
+  const char = CHARACTERS[charKey] || CHARACTERS.chronos;
+  const {
+    hitstun = 0,
+    isBlocking = false,
+    isDashing = false,
+    animTick = 0
+  } = options;
+
+  // Respiración / bobbing sutil en maqueta
+  const breathOffset = Math.sin(animTick * 0.12) * 3;
+  const bodyY = y + breathOffset;
+
+  if (isDashing) {
+    targetCtx.fillStyle = `${char.accent}55`;
+    targetCtx.fillRect(x - facing * 16, bodyY + 6, w, h - 10);
+  }
+
+  // Sombra en el suelo si se dibuja sobre escenario
+  if (options.groundY) {
+    targetCtx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    targetCtx.beginPath();
+    targetCtx.ellipse(x + w / 2, options.groundY + 2, w * 0.52, 7, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+  }
+
+  // Piernas con leve movimiento alternado
+  const legSwing = Math.sin(animTick * 0.14) * 3;
+  targetCtx.fillStyle = hitstun > 0 ? '#ffffff' : '#1f2937';
+  targetCtx.fillRect(x + 8, bodyY + h - 26 + legSwing * 0.4, 12, 26 - legSwing * 0.4);
+  targetCtx.fillRect(x + w - 20, bodyY + h - 26 - legSwing * 0.4, 12, 26 + legSwing * 0.4);
+
+  // Torso (maqueta de personaje)
+  targetCtx.fillStyle = hitstun > 0 ? '#ffffff' : char.color;
+  targetCtx.fillRect(x + 4, bodyY + 24, w - 8, h - 46);
+
+  // Banda/detalle de energía en el pecho
+  targetCtx.fillStyle = char.accent;
+  targetCtx.fillRect(x + 12, bodyY + 34, w - 24, 6);
+
+  // Cabeza
+  targetCtx.fillStyle = hitstun > 0 ? '#ffffff' : char.color;
+  targetCtx.fillRect(x + 9, bodyY, w - 18, 24);
+
+  // Visor / ojos según dirección
+  targetCtx.fillStyle = '#070a0f';
+  const visorX = facing === 1 ? x + w - 23 : x + 9;
+  targetCtx.fillRect(visorX, bodyY + 7, 14, 7);
+  targetCtx.fillStyle = char.accent;
+  const glowX = facing === 1 ? x + w - 15 : x + 11;
+  targetCtx.fillRect(glowX, bodyY + 9, 5, 3);
+
+  // Escudo de bloqueo
+  if (isBlocking) {
+    targetCtx.strokeStyle = '#eab308';
+    targetCtx.lineWidth = 3.5;
+    targetCtx.strokeRect(x - 5, bodyY - 5, w + 10, h + 10);
+  }
+}
+
+// --- PANTALLA DE SELECCIÓN (PERSONAJES + 4 ESCENARIOS) ---
+function openSelectScreen(mode) {
+  pendingMode = mode;
+  document.getElementById('menu-screen').classList.add('hidden');
+  document.getElementById('select-screen').classList.remove('hidden');
+
+  const modeLabels = {
+    training: 'ENTRENAMIENTO • ELIGE LUCHADOR',
+    cpu: 'VS CPU • ELIGE TU LUCHADOR',
+    ranked: 'RANKING ELO • ELIGE TU LUCHADOR',
+    online: '1 VS 1 ONLINE • ELIGE TU LUCHADOR'
+  };
+  document.getElementById('select-mode-title').textContent = modeLabels[mode] || 'ELIGE TU LUCHADOR';
+
+  // Rival CPU aleatorio por defecto si no está fijado
+  const keys = Object.keys(CHARACTERS);
+  selectedP2Char = keys[Math.floor(Math.random() * keys.length)];
+
+  renderRoster();
+  renderStages();
+  updateDetailPanel();
+  startPreviewLoop();
+}
+
+function cancelSelection() {
+  stopPreviewLoop();
+  document.getElementById('select-screen').classList.add('hidden');
+  if (pendingMode === 'online') {
+    if (onlineRoomRef) {
+      onlineRoomRef.off();
+      if (onlineRole === 'host') onlineRoomRef.remove();
+      onlineRoomRef = null;
+    }
+  }
+  document.getElementById('menu-screen').classList.remove('hidden');
+}
+
+function renderRoster() {
+  const grid = document.getElementById('roster-grid');
+  grid.innerHTML = '';
+
+  Object.values(CHARACTERS).forEach((char) => {
+    const btn = document.createElement('button');
+    btn.className = `char-card ${selectedP1Char === char.id ? 'active' : ''}`;
+    btn.onclick = () => {
+      selectedP1Char = char.id;
+      renderRoster();
+      updateDetailPanel();
+    };
+    btn.innerHTML = `
+      <div class="char-card-top">
+        <span class="char-card-name">${char.name}</span>
+        <span class="char-swatch" style="background:${char.color}; box-shadow:0 0 8px ${char.color};"></span>
+      </div>
+      <span class="char-card-role">${char.role}</span>
+    `;
+    grid.appendChild(btn);
+  });
+}
+
+function renderStages() {
+  const stageGrid = document.getElementById('stage-grid');
+  stageGrid.innerHTML = '';
+
+  STAGES.forEach((st) => {
+    const btn = document.createElement('button');
+    btn.className = `stage-btn ${selectedStage === st.id ? 'active' : ''}`;
+    btn.textContent = `${st.tag} ${st.name}`;
+    btn.onclick = () => {
+      selectedStage = st.id;
+      renderStages();
+    };
+    stageGrid.appendChild(btn);
+  });
+}
+
+function updateDetailPanel() {
+  const char = CHARACTERS[selectedP1Char];
+  document.getElementById('preview-name').textContent = char.name;
+  document.getElementById('preview-name').style.color = char.accent;
+  document.getElementById('preview-role').textContent = char.role;
+  document.getElementById('preview-bio').textContent = char.bio;
+
+  document.getElementById('stat-spd').style.width = `${char.stats.spd}%`;
+  document.getElementById('stat-atk').style.width = `${char.stats.atk}%`;
+  document.getElementById('stat-def').style.width = `${char.stats.def}%`;
+}
+
+let previewTick = 0;
+function startPreviewLoop() {
+  stopPreviewLoop();
+  function drawPreview() {
+    previewTick++;
+    previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+
+    // Piso de la maqueta
+    previewCtx.fillStyle = '#1f2937';
+    previewCtx.fillRect(15, 148, 140, 4);
+
+    drawCharacterMaqueta(previewCtx, selectedP1Char, 58, 36, 54, 112, 1, {
+      animTick: previewTick
+    });
+
+    previewAnimId = requestAnimationFrame(drawPreview);
+  }
+  drawPreview();
+}
+
+function stopPreviewLoop() {
+  if (previewAnimId) {
+    cancelAnimationFrame(previewAnimId);
+    previewAnimId = null;
+  }
+}
+
+function confirmSelection() {
+  stopPreviewLoop();
+  document.getElementById('select-screen').classList.add('hidden');
+
+  if (pendingMode === 'online' && onlineRoomRef) {
+    const myKey = onlineRole === 'host' ? 'host' : 'guest';
+    onlineRoomRef.child(myKey).update({
+      char: selectedP1Char,
+      ready: true
+    });
+    if (onlineRole === 'host') {
+      onlineRoomRef.update({ stage: selectedStage });
+    }
+    showBanner('ESPERANDO RIVAL...', 2500);
+    document.getElementById('game-container').classList.remove('hidden');
+    return;
+  }
+
+  startGame(pendingMode);
+}
+
+// --- 4 ESCENARIOS EN CANVAS ---
+function drawStageBackground(stageId) {
+  const w = canvas.width;
+  const h = canvas.height;
+
+  if (stageId === 'neon') {
+    const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    grad.addColorStop(0, '#09071a');
+    grad.addColorStop(0.6, '#1b1140');
+    grad.addColorStop(1, '#2c124f');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, GROUND_Y);
+
+    // Silueta urbana y luces neón
+    ctx.fillStyle = '#0e0b24';
+    [40, 140, 260, 420, 560, 700].forEach((bx, i) => {
+      const bw = 75 + (i % 2) * 25;
+      const bh = 130 + (i % 3) * 45;
+      ctx.fillRect(bx, GROUND_Y - bh, bw, bh);
+    });
+    ctx.fillStyle = 'rgba(236, 72, 153, 0.25)';
+    ctx.fillRect(90, 170, 110, 5);
+    ctx.fillStyle = 'rgba(0, 242, 254, 0.25)';
+    ctx.fillRect(580, 145, 140, 5);
+
+    ctx.fillStyle = '#15102b';
+    ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
+    ctx.fillStyle = '#ec4899';
+    ctx.fillRect(0, GROUND_Y, w, 3);
+    return;
+  }
+
+  if (stageId === 'solar') {
+    const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    grad.addColorStop(0, '#1e1b18');
+    grad.addColorStop(0.65, '#452713');
+    grad.addColorStop(1, '#78350f');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, GROUND_Y);
+
+    // Disco solar al fondo y columnas del templo
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+    ctx.beginPath();
+    ctx.arc(w / 2, 180, 95, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#29170b';
+    [90, 250, 540, 700].forEach((px) => ctx.fillRect(px, 140, 34, GROUND_Y - 140));
+
+    ctx.fillStyle = '#3b200e';
+    ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, GROUND_Y, w, 3);
+    return;
+  }
+
+  if (stageId === 'abyss') {
+    const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    grad.addColorStop(0, '#120707');
+    grad.addColorStop(0.65, '#360d0d');
+    grad.addColorStop(1, '#5c1414');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, GROUND_Y);
+
+    // Arches / cadenas de forja
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.22)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 90);
+    ctx.lineTo(w, 160);
+    ctx.moveTo(w, 80);
+    ctx.lineTo(0, 155);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1f0909';
+    ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(0, GROUND_Y, w, 3);
+    return;
+  }
+
+  // Escenario por defecto: 'core' (Núcleo Chronos)
+  const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  grad.addColorStop(0, '#0b1220');
+  grad.addColorStop(0.7, '#132238');
+  grad.addColorStop(1, '#1b3352');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, GROUND_Y);
+
+  ctx.strokeStyle = 'rgba(0, 242, 254, 0.14)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(w / 2, 210, 110, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#161b22';
+  ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
+  ctx.fillStyle = '#00f2fe';
+  ctx.fillRect(0, GROUND_Y, w, 3);
+}
 
 // --- AUTENTICACIÓN CON GMAIL Y FIRESTORE ---
 function loginWithGoogle() {
@@ -185,7 +568,8 @@ function createOnlineRoom() {
 
   onlineRoomRef.set({
     status: 'waiting',
-    host: { name: playerProfile.name, x: 180, y: 300, hp: 100, energy: 0, facing: 1, attacking: false, blocking: false },
+    stage: selectedStage,
+    host: { name: playerProfile.name, char: selectedP1Char, ready: false, x: 180, y: 300, hp: 100, energy: 0, facing: 1, attacking: false, blocking: false },
     guest: null
   });
 
@@ -198,6 +582,13 @@ function createOnlineRoom() {
     if (data.status === 'playing' && data.guest && !gameRunning) {
       onlineOpponentName = data.guest.name || 'Invitado';
       document.getElementById('online-modal').classList.add('hidden');
+      openSelectScreen('online');
+    }
+    if (data.host?.ready && data.guest?.ready && !gameRunning) {
+      selectedStage = data.stage || 'core';
+      selectedP1Char = data.host.char || 'chronos';
+      selectedP2Char = data.guest.char || 'valkiria';
+      document.getElementById('select-screen').classList.add('hidden');
       startGame('online');
     }
   });
@@ -220,12 +611,25 @@ function joinOnlineRoom() {
       return;
     }
     onlineOpponentName = data.host.name || 'Anfitrión';
+    selectedStage = data.stage || 'core';
     onlineRoomRef.update({
       status: 'playing',
-      guest: { name: playerProfile.name, x: 620, y: 300, hp: 100, energy: 0, facing: -1, attacking: false, blocking: false }
+      guest: { name: playerProfile.name, char: selectedP1Char, ready: false, x: 620, y: 300, hp: 100, energy: 0, facing: -1, attacking: false, blocking: false }
     });
     document.getElementById('online-modal').classList.add('hidden');
-    startGame('online');
+    openSelectScreen('online');
+
+    onlineRoomRef.on('value', (roomSnap) => {
+      const d = roomSnap.val();
+      if (!d) return;
+      if (d.host?.ready && d.guest?.ready && !gameRunning) {
+        selectedStage = d.stage || 'core';
+        selectedP1Char = d.guest.char || 'chronos';
+        selectedP2Char = d.host.char || 'valkiria';
+        document.getElementById('select-screen').classList.add('hidden');
+        startGame('online');
+      }
+    });
   });
 }
 
@@ -283,20 +687,22 @@ let timer = 60;
 let timerInterval = null;
 let animationId = null;
 
-// --- CLASE LUCHADOR (Con Dash, Combos y Súper Ataque) ---
+// --- CLASE LUCHADOR ---
 class Fighter {
-  constructor({ x, y, color, facing, id }) {
+  constructor({ x, y, charKey, facing, id }) {
+    const profile = CHARACTERS[charKey] || CHARACTERS.chronos;
     this.id = id;
+    this.charKey = profile.id;
+    this.profile = profile;
     this.x = x;
     this.y = y;
     this.width = 52;
     this.height = 110;
     this.vx = 0;
     this.vy = 0;
-    this.color = color;
     this.facing = facing;
-    this.hp = 100;
-    this.maxHp = 100;
+    this.hp = profile.maxHp;
+    this.maxHp = profile.maxHp;
     this.energy = 0;
     this.maxEnergy = 100;
     this.isGrounded = false;
@@ -305,8 +711,8 @@ class Fighter {
     this.dashCooldown = 0;
     this.attackCooldown = 0;
     this.hitstun = 0;
+    this.animTick = 0;
 
-    // Sistema de Combos
     this.comboCount = 0;
     this.comboTimer = 0;
 
@@ -315,7 +721,7 @@ class Fighter {
       type: 'light',
       width: 65,
       height: 40,
-      damage: 10,
+      damage: profile.lightDmg,
       hasHit: false
     };
   }
@@ -326,7 +732,7 @@ class Fighter {
 
   registerComboHit() {
     this.comboCount++;
-    this.comboTimer = 95; // ~1.6 segundos para encadenar el siguiente golpe
+    this.comboTimer = 95;
     this.updateComboUI();
   }
 
@@ -343,8 +749,8 @@ class Fighter {
   dash() {
     if (!roundActive || this.dashCooldown > 0 || this.hitstun > 0 || this.isBlocking) return;
     this.isDashing = true;
-    this.dashCooldown = 48;
-    this.vx = this.facing * 18;
+    this.dashCooldown = 46;
+    this.vx = this.facing * this.profile.dashSpeed;
     if (navigator.vibrate) navigator.vibrate(20);
     setTimeout(() => { this.isDashing = false; }, 160);
   }
@@ -366,9 +772,9 @@ class Fighter {
       if (!forceRemote && this.energy < this.maxEnergy) return;
       this.energy = 0;
       this.attackBox.type = 'super';
-      this.attackBox.width = 145;
+      this.attackBox.width = 148;
       this.attackBox.height = 75;
-      this.attackBox.damage = 32;
+      this.attackBox.damage = this.profile.superDmg;
       this.attackCooldown = 55;
       this.vx = this.facing * 9;
       if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
@@ -385,15 +791,15 @@ class Fighter {
       this.attackBox.type = 'light';
       this.attackBox.width = 62;
       this.attackBox.height = 40;
-      this.attackBox.damage = 8;
-      this.attackCooldown = 20;
+      this.attackBox.damage = this.profile.lightDmg;
+      this.attackCooldown = 19;
       setTimeout(() => { this.attackBox.active = false; }, 135);
     } else {
       this.attackBox.type = 'heavy';
-      this.attackBox.width = 82;
+      this.attackBox.width = 84;
       this.attackBox.height = 45;
-      this.attackBox.damage = 16;
-      this.attackCooldown = 38;
+      this.attackBox.damage = this.profile.heavyDmg;
+      this.attackCooldown = 36;
       setTimeout(() => { this.attackBox.active = false; }, 210);
     }
   }
@@ -407,18 +813,20 @@ class Fighter {
   }
 
   takeDamage(amount, knockbackDir, isSuper = false) {
-    if (this.isDashing && !isSuper) return; // Esquive invulnerable contra golpes normales
+    if (this.isDashing && !isSuper) return;
+
+    const scaled = Math.max(1, Math.round(amount * this.profile.defenseMult));
 
     if (this.isBlocking && !isSuper) {
-      this.hp = Math.max(0, this.hp - Math.ceil(amount * 0.2));
+      this.hp = Math.max(0, this.hp - Math.ceil(scaled * 0.2));
       this.gainEnergy(6);
       this.vx = knockbackDir * 4;
       if (navigator.vibrate) navigator.vibrate(15);
       return;
     }
 
-    this.hp = Math.max(0, this.hp - amount);
-    this.gainEnergy(Math.ceil(amount * 0.9));
+    this.hp = Math.max(0, this.hp - scaled);
+    this.gainEnergy(Math.ceil(scaled * 0.9));
     this.hitstun = isSuper ? 22 : 14;
     this.vx = knockbackDir * (isSuper ? 14 : 8);
     this.vy = isSuper ? -7 : -4;
@@ -426,6 +834,7 @@ class Fighter {
   }
 
   update(opponent, isRemote = false) {
+    this.animTick++;
     if (this.attackCooldown > 0) this.attackCooldown--;
     if (this.dashCooldown > 0) this.dashCooldown--;
     if (this.hitstun > 0) this.hitstun--;
@@ -460,24 +869,13 @@ class Fighter {
   }
 
   draw() {
-    // Estela visual si está haciendo Dash
-    if (this.isDashing) {
-      ctx.fillStyle = 'rgba(0, 242, 254, 0.35)';
-      ctx.fillRect(this.x - this.facing * 18, this.y + 6, this.width, this.height - 12);
-    }
-
-    ctx.fillStyle = this.hitstun > 0 ? '#ffffff' : this.color;
-    ctx.fillRect(this.x, this.y, this.width, this.height);
-
-    ctx.fillStyle = '#0d1117';
-    const eyeX = this.facing === 1 ? this.x + this.width - 16 : this.x + 6;
-    ctx.fillRect(eyeX, this.y + 18, 10, 8);
-
-    if (this.isBlocking) {
-      ctx.strokeStyle = '#eab308';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(this.x - 6, this.y - 6, this.width + 12, this.height + 12);
-    }
+    drawCharacterMaqueta(ctx, this.charKey, this.x, this.y, this.width, this.height, this.facing, {
+      hitstun: this.hitstun,
+      isBlocking: this.isBlocking,
+      isDashing: this.isDashing,
+      animTick: this.animTick,
+      groundY: GROUND_Y
+    });
 
     if (this.attackBox.active) {
       const box = this.getAttackCoords();
@@ -555,14 +953,13 @@ function updateAI() {
   if (gameMode === 'training') {
     p2.isBlocking = dummyBehavior === 'block';
     if (dummyBehavior === 'jump' && p2.isGrounded) p2.jump();
-    if (p2.hp < 30) p2.hp = 100;
+    if (p2.hp < 30) p2.hp = p2.maxHp;
     return;
   }
 
   const dist = Math.abs(p1.x - p2.x);
   if (p2.hitstun > 0) return;
 
-  // Usar Súper si tiene energía llena y está en rango
   if (p2.energy >= p2.maxEnergy && dist < 150 && Math.random() < 0.08) {
     p2.attack('super');
     return;
@@ -578,7 +975,7 @@ function updateAI() {
   if (dist > 220 && Math.random() < 0.03) {
     p2.dash();
   } else if (dist > 85) {
-    p2.vx = p1.x > p2.x ? 4.6 : -4.6;
+    p2.vx = p1.x > p2.x ? p2.profile.moveSpeed * 0.78 : -p2.profile.moveSpeed * 0.78;
   } else if (Math.random() < 0.065) {
     p2.attack(Math.random() < 0.7 ? 'light' : 'heavy');
   }
@@ -650,10 +1047,22 @@ function initRound(roundNum) {
   const prevP1Energy = p1 ? p1.energy : 0;
   const prevP2Energy = p2 ? p2.energy : 0;
 
-  p1 = new Fighter({ id: 'p1', x: isGuest ? 620 : 180, y: 200, color: '#388bfd', facing: isGuest ? -1 : 1 });
-  p2 = new Fighter({ id: 'p2', x: isGuest ? 180 : 620, y: 200, color: '#f85149', facing: isGuest ? 1 : -1 });
+  p1 = new Fighter({
+    id: 'p1',
+    x: isGuest ? 620 : 180,
+    y: 200,
+    charKey: selectedP1Char,
+    facing: isGuest ? -1 : 1
+  });
 
-  // Conservar energía acumulada entre rondas
+  p2 = new Fighter({
+    id: 'p2',
+    x: isGuest ? 180 : 620,
+    y: 200,
+    charKey: selectedP2Char,
+    facing: isGuest ? 1 : -1
+  });
+
   p1.energy = prevP1Energy;
   p2.energy = prevP2Energy;
   p1.updateComboUI();
@@ -677,7 +1086,10 @@ function handleRoundEnd() {
   if (!roundActive) return;
   roundActive = false;
 
-  if (p1.hp >= p2.hp) {
+  const p1Ratio = p1.hp / p1.maxHp;
+  const p2Ratio = p2.hp / p2.maxHp;
+
+  if (p1Ratio >= p2Ratio) {
     p1RoundWins++;
     showBanner('K.O. - RONDA GANADA', 1400);
   } else {
@@ -704,14 +1116,16 @@ function startGame(mode) {
   updateRoundDotsUI();
 
   document.getElementById('menu-screen').classList.add('hidden');
+  document.getElementById('select-screen').classList.add('hidden');
   document.getElementById('result-screen').classList.add('hidden');
   document.getElementById('game-container').classList.remove('hidden');
 
   document.getElementById('training-controls').classList.toggle('hidden', mode !== 'training');
+  const p2Profile = CHARACTERS[selectedP2Char] || CHARACTERS.chronos;
   document.getElementById('p2-name').textContent =
-    mode === 'training' ? 'DUMMY' :
-    mode === 'online' ? onlineOpponentName.toUpperCase() :
-    mode === 'ranked' ? 'RIVAL RANKED' : 'CPU';
+    mode === 'training' ? `DUMMY (${p2Profile.name})` :
+    mode === 'online' ? `${onlineOpponentName.toUpperCase()} (${p2Profile.name})` :
+    `${p2Profile.name} (${mode === 'ranked' ? 'RANKED' : 'CPU'})`;
 
   p1 = null;
   p2 = null;
@@ -778,6 +1192,7 @@ async function endMatch() {
 }
 
 function returnToMenu() {
+  stopPreviewLoop();
   gameRunning = false;
   roundActive = false;
   clearInterval(timerInterval);
@@ -788,6 +1203,7 @@ function returnToMenu() {
     onlineRoomRef = null;
   }
   document.getElementById('game-container').classList.add('hidden');
+  document.getElementById('select-screen').classList.add('hidden');
   document.getElementById('menu-screen').classList.remove('hidden');
 }
 
@@ -795,15 +1211,11 @@ function loop() {
   if (!gameRunning) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Suelo del escenario
-  ctx.fillStyle = '#21262d';
-  ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
-  ctx.fillStyle = '#388bfd';
-  ctx.fillRect(0, GROUND_Y, canvas.width, 3);
+  drawStageBackground(selectedStage);
 
   if (roundActive && p1.hitstun <= 0 && !p1.isBlocking && !p1.isDashing) {
-    if (keys.left) p1.vx = -6;
-    if (keys.right) p1.vx = 6;
+    if (keys.left) p1.vx = -p1.profile.moveSpeed;
+    if (keys.right) p1.vx = p1.profile.moveSpeed;
   }
 
   updateAI();
@@ -813,7 +1225,6 @@ function loop() {
 
   if (gameMode === 'online') pushMyOnlineState();
 
-  // Actualizar HUD (Vida, Energía y estado botón Súper)
   document.getElementById('p1-health').style.width = `${(p1.hp / p1.maxHp) * 100}%`;
   document.getElementById('p2-health').style.width = `${(p2.hp / p2.maxHp) * 100}%`;
 
