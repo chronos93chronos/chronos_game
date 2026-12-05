@@ -73,17 +73,33 @@
 
   <!-- Pantalla de Juego -->
   <div id="game-container" class="hidden">
+    <!-- HUD Superior -->
     <div id="hud">
       <div class="bar-group">
-        <div class="player-info"><span id="p1-label">TÚ</span> <span id="hud-rank"></span></div>
+        <div class="player-info">
+          <span id="p1-label">TÚ</span> <span id="hud-rank"></span>
+          <span class="round-dots" id="p1-rounds"><i class="dot"></i><i class="dot"></i></span>
+        </div>
         <div class="health-bar"><div id="p1-health" class="health-fill"></div></div>
+        <div class="energy-bar"><div id="p1-energy" class="energy-fill"></div></div>
       </div>
+
       <div id="timer">60</div>
+
       <div class="bar-group right">
-        <div class="player-info" id="p2-name">CPU</div>
+        <div class="player-info">
+          <span class="round-dots" id="p2-rounds"><i class="dot"></i><i class="dot"></i></span>
+          <span id="p2-name">CPU</span>
+        </div>
         <div class="health-bar"><div id="p2-health" class="health-fill enemy"></div></div>
+        <div class="energy-bar"><div id="p2-energy" class="energy-fill enemy"></div></div>
       </div>
     </div>
+
+    <!-- Anuncio de Ronda / Combos -->
+    <div id="round-banner" class="hidden">ROUND 1</div>
+    <div id="combo-p1" class="combo-tag left hidden">2 HITS!</div>
+    <div id="combo-p2" class="combo-tag right hidden">2 HITS!</div>
 
     <div id="top-controls">
       <button onclick="toggleFullscreen()" id="btn-fullscreen">⛶ Fullscreen</button>
@@ -95,6 +111,7 @@
       <button onclick="setDummyMode('idle')">Dummy: Quieto</button>
       <button onclick="setDummyMode('block')">Dummy: Bloqueo</button>
       <button onclick="setDummyMode('jump')">Dummy: Saltar</button>
+      <button onclick="fillTrainingEnergy()">⚡ Energía 100%</button>
     </div>
 
     <canvas id="gameCanvas" width="854" height="480"></canvas>
@@ -107,9 +124,11 @@
         <button id="btn-up" class="touch-btn jump">▲</button>
       </div>
       <div class="actions">
+        <button id="btn-dash" class="touch-btn dash">⚡</button>
         <button id="btn-block" class="touch-btn block">🛡️</button>
         <button id="btn-light" class="touch-btn light">👊</button>
         <button id="btn-heavy" class="touch-btn heavy">💥</button>
+        <button id="btn-super" class="touch-btn super disabled">🔥</button>
       </div>
     </div>
 
@@ -121,7 +140,7 @@
     </div>
   </div>
 
-  <!-- Firebase SDKs (Compat para uso directo sin bundler en GitHub Pages) -->
+  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>

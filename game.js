@@ -101,7 +101,7 @@ auth.onAuthStateChanged(async (user) => {
   updateProfileUI();
 });
 
-async function saveMatchResultToCloud(won, eloChange) {
+async function saveMatchResultToCloud(won) {
   localStorage.setItem('arena_elo', playerProfile.elo);
   if (!currentUser) return;
 
@@ -153,7 +153,7 @@ function closeLeaderboard() {
 
 // --- MODO 1 VS 1 ONLINE (REALTIME DATABASE) ---
 let onlineRoomRef = null;
-let onlineRole = null; // 'host' o 'guest'
+let onlineRole = null;
 let onlineOpponentName = 'Rival Online';
 let lastSyncTime = 0;
 
@@ -185,7 +185,7 @@ function createOnlineRoom() {
 
   onlineRoomRef.set({
     status: 'waiting',
-    host: { name: playerProfile.name, x: 180, y: 300, hp: 100, facing: 1, attacking: false, blocking: false },
+    host: { name: playerProfile.name, x: 180, y: 300, hp: 100, energy: 0, facing: 1, attacking: false, blocking: false },
     guest: null
   });
 
@@ -222,7 +222,7 @@ function joinOnlineRoom() {
     onlineOpponentName = data.host.name || 'Anfitrión';
     onlineRoomRef.update({
       status: 'playing',
-      guest: { name: playerProfile.name, x: 620, y: 300, hp: 100, facing: -1, attacking: false, blocking: false }
+      guest: { name: playerProfile.name, x: 620, y: 300, hp: 100, energy: 0, facing: -1, attacking: false, blocking: false }
     });
     document.getElementById('online-modal').classList.add('hidden');
     startGame('online');
@@ -240,8 +240,10 @@ function setupOnlineSync() {
     p2.y = enemy.y;
     p2.facing = enemy.facing;
     p2.isBlocking = enemy.blocking;
+    p2.energy = enemy.energy || 0;
+    p2.isDashing = enemy.dashing || false;
     if (enemy.attacking && !p2.attackBox.active) {
-      p2.attack(enemy.attackType || 'light');
+      p2.attack(enemy.attackType || 'light', true);
     }
   });
 }
@@ -249,7 +251,7 @@ function setupOnlineSync() {
 function pushMyOnlineState() {
   if (!onlineRoomRef || !p1) return;
   const now = Date.now();
-  if (now - lastSyncTime < 45) return; // ~22 actualizaciones/seg para ahorro en 4G/5G
+  if (now - lastSyncTime < 45) return;
   lastSyncTime = now;
 
   const myKey = onlineRole === 'host' ? 'host' : 'guest';
@@ -257,27 +259,34 @@ function pushMyOnlineState() {
     x: Math.round(p1.x),
     y: Math.round(p1.y),
     hp: p1.hp,
+    energy: p1.energy,
     facing: p1.facing,
     blocking: p1.isBlocking,
+    dashing: p1.isDashing,
     attacking: p1.attackBox.active,
-    attackType: p1.attackBox.width > 65 ? 'heavy' : 'light'
+    attackType: p1.attackBox.type
   });
 }
 
-// --- VARIABLES DEL MOTOR ---
+// --- VARIABLES DEL MOTOR Y RONDAS ---
 const GRAVITY = 0.75;
 const GROUND_Y = 410;
 let gameMode = 'cpu';
 let dummyBehavior = 'idle';
 let showHitboxes = true;
 let gameRunning = false;
+let roundActive = false;
+let currentRound = 1;
+let p1RoundWins = 0;
+let p2RoundWins = 0;
 let timer = 60;
 let timerInterval = null;
 let animationId = null;
 
-// --- CLASE LUCHADOR ---
+// --- CLASE LUCHADOR (Con Dash, Combos y Súper Ataque) ---
 class Fighter {
-  constructor({ x, y, color, facing }) {
+  constructor({ x, y, color, facing, id }) {
+    this.id = id;
     this.x = x;
     this.y = y;
     this.width = 52;
@@ -288,13 +297,22 @@ class Fighter {
     this.facing = facing;
     this.hp = 100;
     this.maxHp = 100;
+    this.energy = 0;
+    this.maxEnergy = 100;
     this.isGrounded = false;
     this.isBlocking = false;
+    this.isDashing = false;
+    this.dashCooldown = 0;
     this.attackCooldown = 0;
     this.hitstun = 0;
 
+    // Sistema de Combos
+    this.comboCount = 0;
+    this.comboTimer = 0;
+
     this.attackBox = {
       active: false,
+      type: 'light',
       width: 65,
       height: 40,
       damage: 10,
@@ -302,59 +320,125 @@ class Fighter {
     };
   }
 
+  gainEnergy(amount) {
+    this.energy = Math.min(this.maxEnergy, this.energy + amount);
+  }
+
+  registerComboHit() {
+    this.comboCount++;
+    this.comboTimer = 95; // ~1.6 segundos para encadenar el siguiente golpe
+    this.updateComboUI();
+  }
+
+  updateComboUI() {
+    const el = document.getElementById(this.id === 'p1' ? 'combo-p1' : 'combo-p2');
+    if (this.comboCount >= 2) {
+      el.textContent = `${this.comboCount} HIT COMBO!`;
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  }
+
+  dash() {
+    if (!roundActive || this.dashCooldown > 0 || this.hitstun > 0 || this.isBlocking) return;
+    this.isDashing = true;
+    this.dashCooldown = 48;
+    this.vx = this.facing * 18;
+    if (navigator.vibrate) navigator.vibrate(20);
+    setTimeout(() => { this.isDashing = false; }, 160);
+  }
+
   getAttackCoords() {
     return {
       x: this.facing === 1 ? this.x + this.width : this.x - this.attackBox.width,
-      y: this.y + 25,
+      y: this.attackBox.type === 'super' ? this.y + 10 : this.y + 25,
       width: this.attackBox.width,
       height: this.attackBox.height
     };
   }
 
-  attack(type) {
-    if (this.attackCooldown > 0 || this.hitstun > 0 || this.isBlocking) return;
+  attack(type, forceRemote = false) {
+    if (!roundActive && !forceRemote) return;
+    if (!forceRemote && (this.attackCooldown > 0 || this.hitstun > 0 || this.isBlocking)) return;
+
+    if (type === 'super') {
+      if (!forceRemote && this.energy < this.maxEnergy) return;
+      this.energy = 0;
+      this.attackBox.type = 'super';
+      this.attackBox.width = 145;
+      this.attackBox.height = 75;
+      this.attackBox.damage = 32;
+      this.attackCooldown = 55;
+      this.vx = this.facing * 9;
+      if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
+      this.attackBox.active = true;
+      this.attackBox.hasHit = false;
+      setTimeout(() => { this.attackBox.active = false; }, 280);
+      return;
+    }
+
     this.attackBox.active = true;
     this.attackBox.hasHit = false;
 
     if (type === 'light') {
-      this.attackBox.width = 60;
+      this.attackBox.type = 'light';
+      this.attackBox.width = 62;
+      this.attackBox.height = 40;
       this.attackBox.damage = 8;
-      this.attackCooldown = 22;
-      setTimeout(() => { this.attackBox.active = false; }, 140);
+      this.attackCooldown = 20;
+      setTimeout(() => { this.attackBox.active = false; }, 135);
     } else {
-      this.attackBox.width = 80;
+      this.attackBox.type = 'heavy';
+      this.attackBox.width = 82;
+      this.attackBox.height = 45;
       this.attackBox.damage = 16;
-      this.attackCooldown = 42;
-      setTimeout(() => { this.attackBox.active = false; }, 220);
+      this.attackCooldown = 38;
+      setTimeout(() => { this.attackBox.active = false; }, 210);
     }
   }
 
   jump() {
+    if (!roundActive) return;
     if (this.isGrounded && this.hitstun <= 0 && !this.isBlocking) {
       this.vy = -16;
       this.isGrounded = false;
     }
   }
 
-  takeDamage(amount, knockbackDir) {
-    if (this.isBlocking) {
+  takeDamage(amount, knockbackDir, isSuper = false) {
+    if (this.isDashing && !isSuper) return; // Esquive invulnerable contra golpes normales
+
+    if (this.isBlocking && !isSuper) {
       this.hp = Math.max(0, this.hp - Math.ceil(amount * 0.2));
+      this.gainEnergy(6);
       this.vx = knockbackDir * 4;
       if (navigator.vibrate) navigator.vibrate(15);
       return;
     }
+
     this.hp = Math.max(0, this.hp - amount);
-    this.hitstun = 14;
-    this.vx = knockbackDir * 8;
-    this.vy = -4;
-    if (navigator.vibrate) navigator.vibrate(40);
+    this.gainEnergy(Math.ceil(amount * 0.9));
+    this.hitstun = isSuper ? 22 : 14;
+    this.vx = knockbackDir * (isSuper ? 14 : 8);
+    this.vy = isSuper ? -7 : -4;
+    if (navigator.vibrate) navigator.vibrate(isSuper ? 80 : 40);
   }
 
   update(opponent, isRemote = false) {
     if (this.attackCooldown > 0) this.attackCooldown--;
+    if (this.dashCooldown > 0) this.dashCooldown--;
     if (this.hitstun > 0) this.hitstun--;
 
-    if (isRemote) return; // La posición del rival online viene desde Firebase
+    if (this.comboTimer > 0) {
+      this.comboTimer--;
+      if (this.comboTimer <= 0) {
+        this.comboCount = 0;
+        this.updateComboUI();
+      }
+    }
+
+    if (isRemote) return;
 
     if (this.isGrounded && !this.attackBox.active && this.hitstun <= 0) {
       this.facing = opponent.x >= this.x ? 1 : -1;
@@ -363,7 +447,7 @@ class Fighter {
     this.vy += GRAVITY;
     this.x += this.vx;
     this.y += this.vy;
-    this.vx *= 0.82;
+    this.vx *= this.isDashing ? 0.92 : 0.82;
 
     if (this.x < 20) this.x = 20;
     if (this.x + this.width > canvas.width - 20) this.x = canvas.width - 20 - this.width;
@@ -376,6 +460,12 @@ class Fighter {
   }
 
   draw() {
+    // Estela visual si está haciendo Dash
+    if (this.isDashing) {
+      ctx.fillStyle = 'rgba(0, 242, 254, 0.35)';
+      ctx.fillRect(this.x - this.facing * 18, this.y + 6, this.width, this.height - 12);
+    }
+
     ctx.fillStyle = this.hitstun > 0 ? '#ffffff' : this.color;
     ctx.fillRect(this.x, this.y, this.width, this.height);
 
@@ -389,10 +479,18 @@ class Fighter {
       ctx.strokeRect(this.x - 6, this.y - 6, this.width + 12, this.height + 12);
     }
 
-    if (this.attackBox.active && showHitboxes) {
+    if (this.attackBox.active) {
       const box = this.getAttackCoords();
-      ctx.fillStyle = 'rgba(248, 81, 73, 0.7)';
-      ctx.fillRect(box.x, box.y, box.width, box.height);
+      if (this.attackBox.type === 'super') {
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.85)';
+        ctx.fillRect(box.x, box.y, box.width, box.height);
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(box.x, box.y, box.width, box.height);
+      } else if (showHitboxes) {
+        ctx.fillStyle = 'rgba(248, 81, 73, 0.7)';
+        ctx.fillRect(box.x, box.y, box.width, box.height);
+      }
     }
   }
 }
@@ -412,8 +510,10 @@ function bindTouch(id, onStart, onEnd) {
 bindTouch('btn-left', () => keys.left = true, () => keys.left = false);
 bindTouch('btn-right', () => keys.right = true, () => keys.right = false);
 bindTouch('btn-up', () => p1 && p1.jump());
+bindTouch('btn-dash', () => p1 && p1.dash());
 bindTouch('btn-light', () => p1 && p1.attack('light'));
 bindTouch('btn-heavy', () => p1 && p1.attack('heavy'));
+bindTouch('btn-super', () => p1 && p1.attack('super'));
 bindTouch('btn-block', () => { if (p1) p1.isBlocking = true; }, () => { if (p1) p1.isBlocking = false; });
 
 window.addEventListener('keydown', (e) => {
@@ -423,7 +523,8 @@ window.addEventListener('keydown', (e) => {
   if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
   if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
   if (k === 'w' || e.key === 'ArrowUp') p1.jump();
-  if (k === 's' || e.key === 'ArrowDown' || k === 'l' || k === 'c') p1.isBlocking = true;
+  if (k === 's' || e.key === 'ArrowDown' || k === 'l') p1.isBlocking = true;
+  if (k === 'q' || k === 'e' || e.key === 'Control') p1.dash();
 
   if (k === 'j' || k === 'z' || e.key === 'Enter') {
     e.preventDefault();
@@ -433,6 +534,10 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     p1.attack('heavy');
   }
+  if (k === 'u' || k === 'c' || e.code === 'Space') {
+    e.preventDefault();
+    p1.attack('super');
+  }
 });
 
 window.addEventListener('keyup', (e) => {
@@ -440,12 +545,12 @@ window.addEventListener('keyup', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
   if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
-  if (k === 's' || e.key === 'ArrowDown' || k === 'l' || k === 'c') p1.isBlocking = false;
+  if (k === 's' || e.key === 'ArrowDown' || k === 'l') p1.isBlocking = false;
 });
 
 // --- INTELIGENCIA ARTIFICIAL ---
 function updateAI() {
-  if (gameMode === 'online') return;
+  if (gameMode === 'online' || !roundActive) return;
 
   if (gameMode === 'training') {
     p2.isBlocking = dummyBehavior === 'block';
@@ -457,22 +562,32 @@ function updateAI() {
   const dist = Math.abs(p1.x - p2.x);
   if (p2.hitstun > 0) return;
 
-  if (p1.attackBox.active && dist < 110 && Math.random() < 0.35) {
+  // Usar Súper si tiene energía llena y está en rango
+  if (p2.energy >= p2.maxEnergy && dist < 150 && Math.random() < 0.08) {
+    p2.attack('super');
+    return;
+  }
+
+  if (p1.attackBox.active && dist < 115 && Math.random() < 0.38) {
     p2.isBlocking = true;
     return;
   } else {
     p2.isBlocking = false;
   }
 
-  if (dist > 85) {
-    p2.vx = p1.x > p2.x ? 4.5 : -4.5;
-  } else if (Math.random() < 0.06) {
+  if (dist > 220 && Math.random() < 0.03) {
+    p2.dash();
+  } else if (dist > 85) {
+    p2.vx = p1.x > p2.x ? 4.6 : -4.6;
+  } else if (Math.random() < 0.065) {
     p2.attack(Math.random() < 0.7 ? 'light' : 'heavy');
   }
 }
 
 // --- DETECCIÓN DE COLISIONES ---
 function checkCombatCollisions() {
+  if (!roundActive) return;
+
   [
     { attacker: p1, defender: p2 },
     { attacker: p2, defender: p1 }
@@ -486,7 +601,13 @@ function checkCombatCollisions() {
         box.y + box.height > defender.y
       ) {
         attacker.attackBox.hasHit = true;
-        defender.takeDamage(attacker.attackBox.damage, attacker.facing);
+        const isSuper = attacker.attackBox.type === 'super';
+        defender.takeDamage(attacker.attackBox.damage, attacker.facing, isSuper);
+
+        if (!defender.isDashing || isSuper) {
+          attacker.registerComboHit();
+          if (!isSuper) attacker.gainEnergy(attacker.attackBox.type === 'heavy' ? 22 : 14);
+        }
       }
     }
   });
@@ -504,9 +625,84 @@ function toggleFullscreen() {
   }
 }
 
+// --- GESTIÓN DE RONDAS (MEJOR DE 3) ---
+function updateRoundDotsUI() {
+  const p1Dots = document.querySelectorAll('#p1-rounds .dot');
+  const p2Dots = document.querySelectorAll('#p2-rounds .dot');
+  p1Dots.forEach((d, idx) => d.classList.toggle('won', idx < p1RoundWins));
+  p2Dots.forEach((d, idx) => d.classList.toggle('won', idx < p2RoundWins));
+}
+
+function showBanner(text, duration = 1200) {
+  const banner = document.getElementById('round-banner');
+  banner.textContent = text;
+  banner.classList.remove('hidden');
+  setTimeout(() => banner.classList.add('hidden'), duration);
+}
+
+function initRound(roundNum) {
+  currentRound = roundNum;
+  roundActive = false;
+  timer = 60;
+  document.getElementById('timer').textContent = timer;
+
+  const isGuest = gameMode === 'online' && onlineRole === 'guest';
+  const prevP1Energy = p1 ? p1.energy : 0;
+  const prevP2Energy = p2 ? p2.energy : 0;
+
+  p1 = new Fighter({ id: 'p1', x: isGuest ? 620 : 180, y: 200, color: '#388bfd', facing: isGuest ? -1 : 1 });
+  p2 = new Fighter({ id: 'p2', x: isGuest ? 180 : 620, y: 200, color: '#f85149', facing: isGuest ? 1 : -1 });
+
+  // Conservar energía acumulada entre rondas
+  p1.energy = prevP1Energy;
+  p2.energy = prevP2Energy;
+  p1.updateComboUI();
+  p2.updateComboUI();
+
+  if (gameMode === 'training') {
+    roundActive = true;
+    return;
+  }
+
+  const label = roundNum === 3 ? 'FINAL ROUND' : `ROUND ${roundNum}`;
+  showBanner(label, 1100);
+  setTimeout(() => {
+    if (!gameRunning) return;
+    showBanner('FIGHT!', 650);
+    roundActive = true;
+  }, 1150);
+}
+
+function handleRoundEnd() {
+  if (!roundActive) return;
+  roundActive = false;
+
+  if (p1.hp >= p2.hp) {
+    p1RoundWins++;
+    showBanner('K.O. - RONDA GANADA', 1400);
+  } else {
+    p2RoundWins++;
+    showBanner('K.O. - RONDA PERDIDA', 1400);
+  }
+  updateRoundDotsUI();
+
+  setTimeout(() => {
+    if (!gameRunning) return;
+    if (p1RoundWins >= 2 || p2RoundWins >= 2) {
+      endMatch();
+    } else {
+      initRound(currentRound + 1);
+    }
+  }, 1600);
+}
+
 // --- FLUJO DEL JUEGO ---
 function startGame(mode) {
   gameMode = mode;
+  p1RoundWins = 0;
+  p2RoundWins = 0;
+  updateRoundDotsUI();
+
   document.getElementById('menu-screen').classList.add('hidden');
   document.getElementById('result-screen').classList.add('hidden');
   document.getElementById('game-container').classList.remove('hidden');
@@ -517,28 +713,26 @@ function startGame(mode) {
     mode === 'online' ? onlineOpponentName.toUpperCase() :
     mode === 'ranked' ? 'RIVAL RANKED' : 'CPU';
 
-  const isGuest = mode === 'online' && onlineRole === 'guest';
-  p1 = new Fighter({ x: isGuest ? 620 : 180, y: 200, color: '#388bfd', facing: isGuest ? -1 : 1 });
-  p2 = new Fighter({ x: isGuest ? 180 : 620, y: 200, color: '#f85149', facing: isGuest ? 1 : -1 });
+  p1 = null;
+  p2 = null;
+  gameRunning = true;
+  initRound(1);
 
   if (mode === 'online') setupOnlineSync();
 
-  timer = 60;
-  document.getElementById('timer').textContent = timer;
-  gameRunning = true;
-
   clearInterval(timerInterval);
   timerInterval = setInterval(() => {
-    if (!gameRunning) return;
+    if (!gameRunning || !roundActive || gameMode === 'training') return;
     timer--;
     document.getElementById('timer').textContent = timer;
-    if (timer <= 0) endMatch();
+    if (timer <= 0) handleRoundEnd();
   }, 1000);
 
   loop();
 }
 
 function setDummyMode(mode) { dummyBehavior = mode; }
+function fillTrainingEnergy() { if (p1) p1.energy = 100; }
 function toggleHitboxes() {
   showHitboxes = !showHitboxes;
   document.getElementById('btn-hitbox').textContent = `👁️ Hitboxes: ${showHitboxes ? 'ON' : 'OFF'}`;
@@ -546,6 +740,7 @@ function toggleHitboxes() {
 
 async function endMatch() {
   gameRunning = false;
+  roundActive = false;
   clearInterval(timerInterval);
   cancelAnimationFrame(animationId);
 
@@ -560,18 +755,18 @@ async function endMatch() {
     return;
   }
 
-  const p1Won = p1.hp >= p2.hp;
+  const p1Won = p1RoundWins >= 2;
   const resultTitle = document.getElementById('result-title');
   const resultElo = document.getElementById('result-elo');
 
-  resultTitle.textContent = p1Won ? '¡VICTORIA!' : 'DERROTA';
+  resultTitle.textContent = p1Won ? `¡VICTORIA! (${p1RoundWins}-${p2RoundWins})` : `DERROTA (${p1RoundWins}-${p2RoundWins})`;
   resultTitle.style.color = p1Won ? '#3fb950' : '#f85149';
 
   if (gameMode === 'ranked') {
     const change = p1Won ? +25 : -20;
     playerProfile.elo = Math.max(0, playerProfile.elo + change);
     updateProfileUI();
-    await saveMatchResultToCloud(p1Won, change);
+    await saveMatchResultToCloud(p1Won);
     resultElo.textContent = `${change > 0 ? '+' : ''}${change} ELO (${getRankInfo(playerProfile.elo).name})`;
   } else if (gameMode === 'online') {
     resultElo.textContent = `Duelo 1 VS 1 contra ${onlineOpponentName}`;
@@ -584,6 +779,7 @@ async function endMatch() {
 
 function returnToMenu() {
   gameRunning = false;
+  roundActive = false;
   clearInterval(timerInterval);
   cancelAnimationFrame(animationId);
   if (onlineRoomRef) {
@@ -605,7 +801,7 @@ function loop() {
   ctx.fillStyle = '#388bfd';
   ctx.fillRect(0, GROUND_Y, canvas.width, 3);
 
-  if (p1.hitstun <= 0 && !p1.isBlocking) {
+  if (roundActive && p1.hitstun <= 0 && !p1.isBlocking && !p1.isDashing) {
     if (keys.left) p1.vx = -6;
     if (keys.right) p1.vx = 6;
   }
@@ -617,15 +813,24 @@ function loop() {
 
   if (gameMode === 'online') pushMyOnlineState();
 
+  // Actualizar HUD (Vida, Energía y estado botón Súper)
   document.getElementById('p1-health').style.width = `${(p1.hp / p1.maxHp) * 100}%`;
   document.getElementById('p2-health').style.width = `${(p2.hp / p2.maxHp) * 100}%`;
+
+  const p1EnergyEl = document.getElementById('p1-energy');
+  const p2EnergyEl = document.getElementById('p2-energy');
+  p1EnergyEl.style.width = `${p1.energy}%`;
+  p2EnergyEl.style.width = `${p2.energy}%`;
+  p1EnergyEl.classList.toggle('full', p1.energy >= p1.maxEnergy);
+  p2EnergyEl.classList.toggle('full', p2.energy >= p2.maxEnergy);
+
+  document.getElementById('btn-super').classList.toggle('disabled', p1.energy < p1.maxEnergy);
 
   p1.draw();
   p2.draw();
 
-  if (p1.hp <= 0 || p2.hp <= 0) {
-    endMatch();
-    return;
+  if (roundActive && (p1.hp <= 0 || p2.hp <= 0)) {
+    handleRoundEnd();
   }
 
   animationId = requestAnimationFrame(loop);
