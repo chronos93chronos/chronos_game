@@ -15,11 +15,11 @@ const db = firebase.firestore();
 const rtdb = firebase.database();
 
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
 const previewCanvas = document.getElementById('previewCanvas');
 const previewCtx = previewCanvas.getContext('2d');
 const menuBgCanvas = document.getElementById('menuBgCanvas');
-const menuBgCtx = menuBgCanvas ? menuBgCanvas.getContext('2d') : null;
+const menuBgCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false }) : null;
 
 // --- PANTALLA COMPLETA AUTOMÁTICA EN PC Y CELULAR ---
 function requestAutoFullscreen() {
@@ -42,7 +42,8 @@ window.addEventListener('pointerdown', () => {
 // --- ANIMACIÓN DE FONDO FRENÉTICO DE BASE PARA EL MENÚ INICIAL ---
 let menuBgAnimId = null;
 let menuBgTick = 0;
-const speedLines = Array.from({ length: 34 }, (_, i) => ({
+let lastMenuBgTime = 0;
+const speedLines = Array.from({ length: 22 }, (_, i) => ({
   x: (i * 97) % 1200,
   y: (i * 53) % 700,
   len: 80 + (i % 5) * 35,
@@ -53,13 +54,16 @@ const speedLines = Array.from({ length: 34 }, (_, i) => ({
 
 function resizeMenuBgCanvas() {
   if (!menuBgCanvas) return;
-  menuBgCanvas.width = window.innerWidth || 1280;
-  menuBgCanvas.height = window.innerHeight || 720;
+  const scale = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = window.innerWidth || 1280;
+  const h = window.innerHeight || 720;
+  menuBgCanvas.width = Math.round(w * scale);
+  menuBgCanvas.height = Math.round(h * scale);
 }
 
-function drawMenuFrenzyBackground() {
+function drawMenuFrenzyBackground(stepFactor = 1) {
   if (!menuBgCanvas || !menuBgCtx) return;
-  menuBgTick++;
+  menuBgTick += stepFactor;
   const w = menuBgCanvas.width;
   const h = menuBgCanvas.height;
 
@@ -80,8 +84,8 @@ function drawMenuFrenzyBackground() {
 
   menuBgCtx.save();
   for (const line of speedLines) {
-    line.x -= line.spd * 1.35;
-    line.y += line.spd * 0.25;
+    line.x -= line.spd * 1.35 * stepFactor;
+    line.y += line.spd * 0.25 * stepFactor;
     if (line.x + line.len < 0 || line.y > h) {
       line.x = w + Math.random() * 140;
       line.y = Math.random() * (h * 0.85);
@@ -152,13 +156,19 @@ function drawMenuFrenzyBackground() {
 function startMenuBgLoop() {
   if (!menuBgCanvas || menuBgAnimId) return;
   resizeMenuBgCanvas();
-  function tickMenuBg() {
-    if (!document.getElementById('menu-screen').classList.contains('hidden')) {
-      drawMenuFrenzyBackground();
+  lastMenuBgTime = performance.now();
+
+  function tickMenuBg(now) {
+    if (!gameRunning && !document.getElementById('menu-screen').classList.contains('hidden')) {
+      const elapsed = Math.min(now - lastMenuBgTime, 50);
+      lastMenuBgTime = now;
+      drawMenuFrenzyBackground(elapsed / (1000 / 60));
+    } else {
+      lastMenuBgTime = now;
     }
     menuBgAnimId = requestAnimationFrame(tickMenuBg);
   }
-  tickMenuBg();
+  menuBgAnimId = requestAnimationFrame(tickMenuBg);
 }
 
 window.addEventListener('resize', resizeMenuBgCanvas);
@@ -1122,8 +1132,8 @@ function loadStageSprite(stageId, extIndex = 0) {
 
 let stageTick = 0;
 
-function drawStageBackground(stageId) {
-  stageTick++;
+function drawStageBackground(stageId, dtScale = 1) {
+  stageTick += dtScale;
   const w = canvas.width;
   const h = canvas.height;
 
@@ -1398,8 +1408,8 @@ function setupOnlineSync() {
 
 function pushMyOnlineState() {
   if (!onlineRoomRef || !p1) return;
-  const now = Date.now();
-  if (now - lastSyncTime < 45) return;
+  const now = performance.now();
+  if (now - lastSyncTime < 65) return;
   lastSyncTime = now;
 
   const myKey = onlineRole === 'host' ? 'host' : 'guest';
@@ -1421,6 +1431,7 @@ function pushMyOnlineState() {
 const GRAVITY = 0.75;
 const GROUND_Y = 410;
 const MEGA_MIN_ENERGY = 70;
+const FRAME_MS = 1000 / 60;
 
 let gameMode = 'cpu';
 let dummyBehavior = 'idle';
@@ -1434,6 +1445,30 @@ let p2RoundWins = 0;
 let timer = 60;
 let timerInterval = null;
 let animationId = null;
+let lastFrameTime = 0;
+
+// Cache de HUD para evitar escrituras DOM innecesarias en cada frame
+const hudCache = {
+  p1HpPct: -1,
+  p2HpPct: -1,
+  p1Low: null,
+  p2Low: null,
+  p1En: -1,
+  p2En: -1,
+  p1Mega: null,
+  p2Mega: null
+};
+
+function resetHudCache() {
+  hudCache.p1HpPct = -1;
+  hudCache.p2HpPct = -1;
+  hudCache.p1Low = null;
+  hudCache.p2Low = null;
+  hudCache.p1En = -1;
+  hudCache.p2En = -1;
+  hudCache.p1Mega = null;
+  hudCache.p2Mega = null;
+}
 
 // --- DIRECCIONES DE 8 VÍAS + HISTORIAL DIRECCIONAL PARA PODERES/MEGA ---
 const dirState = {
@@ -1615,7 +1650,6 @@ class Fighter {
     this.dashCooldown = 40;
     this.vx = this.facing * this.profile.dashSpeed;
     playSfx('dash');
-    if (navigator.vibrate) navigator.vibrate(20);
     setTimeout(() => { this.isDashing = false; }, 160);
   }
 
@@ -1652,7 +1686,6 @@ class Fighter {
       this.attackCooldown = 50;
       this.vx = this.facing * 10;
       playSfx('mega');
-      if (navigator.vibrate) navigator.vibrate([50, 30, 70]);
       this.attackBox.active = true;
       this.attackBox.hasHit = false;
       setTimeout(() => { this.attackBox.active = false; }, 300);
@@ -1751,7 +1784,6 @@ class Fighter {
       this.gainEnergy(8);
       this.vx = knockbackDir * 4.5;
       playSfx('block');
-      if (navigator.vibrate) navigator.vibrate(15);
       return;
     }
 
@@ -1760,17 +1792,16 @@ class Fighter {
     this.hitstun = isSuperOrMega ? 20 : 12;
     this.vx = knockbackDir * (isSuperOrMega ? 13 : 7.5);
     this.vy = isSuperOrMega ? -6.5 : -3.5;
-    if (navigator.vibrate) navigator.vibrate(isSuperOrMega ? 80 : 40);
   }
 
-  update(opponent, isRemote = false) {
-    this.animTick++;
-    if (this.attackCooldown > 0) this.attackCooldown--;
-    if (this.dashCooldown > 0) this.dashCooldown--;
-    if (this.hitstun > 0) this.hitstun--;
+  update(opponent, isRemote = false, dt = 1) {
+    this.animTick += dt;
+    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    if (this.hitstun > 0) this.hitstun = Math.max(0, this.hitstun - dt);
 
     if (this.id === 'p1' && bufferTimer > 0) {
-      bufferTimer--;
+      bufferTimer = Math.max(0, bufferTimer - dt);
       if (this.attackCooldown === 0 && this.hitstun === 0 && bufferedAttack) {
         const nextAtk = bufferedAttack;
         bufferedAttack = null;
@@ -1781,23 +1812,23 @@ class Fighter {
     }
 
     if (this.historyTimer > 0) {
-      this.historyTimer--;
-      if (this.historyTimer <= 0) this.inputHistory = [];
+      this.historyTimer = Math.max(0, this.historyTimer - dt);
+      if (this.historyTimer === 0) this.inputHistory = [];
     }
 
     if (this.comboTimer > 0) {
-      this.comboTimer--;
-      if (this.comboTimer <= 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer === 0) {
         this.comboCount = 0;
         this.updateComboUI();
       }
     }
 
     if (matchEndedVisual) {
-      this.vy += GRAVITY;
-      this.x += this.vx;
-      this.y += this.vy;
-      this.vx *= 0.8;
+      this.vy += GRAVITY * dt;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.vx *= Math.pow(0.8, dt);
       if (this.x < 20) this.x = 20;
       if (this.x + this.width > canvas.width - 20) this.x = canvas.width - 20 - this.width;
       if (this.y + this.height >= GROUND_Y) {
@@ -1814,10 +1845,10 @@ class Fighter {
       this.facing = opponent.x >= this.x ? 1 : -1;
     }
 
-    this.vy += GRAVITY;
-    this.x += this.vx;
-    this.y += this.vy;
-    this.vx *= this.isDashing ? 0.92 : 0.82;
+    this.vy += GRAVITY * dt;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.vx *= Math.pow(this.isDashing ? 0.92 : 0.82, dt);
 
     if (this.x < 20) this.x = 20;
     if (this.x + this.width > canvas.width - 20) this.x = canvas.width - 20 - this.width;
@@ -1867,8 +1898,8 @@ let p1, p2;
 // --- CONTROLES TÁCTILES (8 DIRECCIONES + CLUSTER DE ATAQUES) Y TECLADO ---
 function bindTouch(id, onStart, onEnd) {
   const btn = document.getElementById(id);
-  btn.addEventListener('touchstart', (e) => { e.preventDefault(); requestAutoFullscreen(); btn.classList.add('active'); onStart(); });
-  btn.addEventListener('touchend', (e) => { e.preventDefault(); btn.classList.remove('active'); if (onEnd) onEnd(); });
+  btn.addEventListener('touchstart', (e) => { e.preventDefault(); requestAutoFullscreen(); btn.classList.add('active'); onStart(); }, { passive: false });
+  btn.addEventListener('touchend', (e) => { e.preventDefault(); btn.classList.remove('active'); if (onEnd) onEnd(); }, { passive: false });
   btn.addEventListener('mousedown', () => { requestAutoFullscreen(); btn.classList.add('active'); onStart(); });
   btn.addEventListener('mouseup', () => { btn.classList.remove('active'); if (onEnd) onEnd(); });
 }
@@ -1939,7 +1970,7 @@ window.addEventListener('keyup', (e) => {
 });
 
 // --- INTELIGENCIA ARTIFICIAL ---
-function updateAI() {
+function updateAI(dt = 1) {
   if (gameMode === 'online' || !roundActive) return;
 
   if (gameMode === 'training') {
@@ -1952,33 +1983,35 @@ function updateAI() {
   const dist = Math.abs(p1.x - p2.x);
   if (p2.hitstun > 0) return;
 
-  if (p2.energy >= MEGA_MIN_ENERGY && dist < 170 && Math.random() < 0.06) {
+  const probScale = Math.min(dt, 2);
+
+  if (p2.energy >= MEGA_MIN_ENERGY && dist < 170 && Math.random() < 0.06 * probScale) {
     p2.attack('mega');
     return;
   }
 
-  if (p2.energy >= 40 && dist < 140 && Math.random() < 0.045) {
+  if (p2.energy >= 40 && dist < 140 && Math.random() < 0.045 * probScale) {
     p2.attack('sp2');
     return;
   }
 
-  if (p2.energy >= 25 && dist > 120 && Math.random() < 0.045) {
+  if (p2.energy >= 25 && dist > 120 && Math.random() < 0.045 * probScale) {
     p2.attack('sp1');
     return;
   }
 
-  if (p1.attackBox.active && dist < 115 && Math.random() < 0.38) {
+  if (p1.attackBox.active && dist < 115 && Math.random() < 0.38 * probScale) {
     p2.isBlocking = true;
     return;
   } else {
     p2.isBlocking = false;
   }
 
-  if (dist > 220 && Math.random() < 0.03) {
+  if (dist > 220 && Math.random() < 0.03 * probScale) {
     p2.dash();
   } else if (dist > 85) {
     p2.vx = p1.x > p2.x ? p2.profile.moveSpeed * 0.78 : -p2.profile.moveSpeed * 0.78;
-  } else if (Math.random() < 0.065) {
+  } else if (Math.random() < 0.065 * probScale) {
     const roll = Math.random();
     if (roll < 0.45) p2.attack('light');
     else if (roll < 0.78) p2.attack('kick');
@@ -2070,6 +2103,7 @@ function initRound(roundNum) {
   p2.energy = prevP2Energy;
   p1.updateComboUI();
   p2.updateComboUI();
+  resetHudCache();
 
   if (gameMode === 'training') {
     showFightImage(650, () => {
@@ -2130,6 +2164,7 @@ function startGame(mode) {
   p1RoundWins = 0;
   p2RoundWins = 0;
   updateRoundDotsUI();
+  resetHudCache();
 
   document.getElementById('menu-screen').classList.add('hidden');
   document.getElementById('select-screen').classList.add('hidden');
@@ -2146,6 +2181,7 @@ function startGame(mode) {
   p1 = null;
   p2 = null;
   gameRunning = true;
+  lastFrameTime = performance.now();
   playStageMusic(selectedStage);
   initRound(1);
 
@@ -2159,7 +2195,8 @@ function startGame(mode) {
     if (timer <= 0) handleRoundEnd();
   }, 1000);
 
-  loop();
+  cancelAnimationFrame(animationId);
+  animationId = requestAnimationFrame(loop);
 }
 
 function setDummyMode(mode) { dummyBehavior = mode; }
@@ -2250,14 +2287,62 @@ function returnToMenu() {
   document.getElementById('menu-screen').classList.remove('hidden');
 }
 
-function loop() {
-  if (!gameRunning) return;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+function syncHudIfChanged() {
+  const p1HpPct = Math.round(Math.max(0, (p1.hp / p1.maxHp) * 100));
+  const p2HpPct = Math.round(Math.max(0, (p2.hp / p2.maxHp) * 100));
+  const p1Low = p1HpPct <= 30;
+  const p2Low = p2HpPct <= 30;
 
-  drawStageBackground(selectedStage);
+  if (p1HpPct !== hudCache.p1HpPct || p1Low !== hudCache.p1Low) {
+    const p1HealthEl = document.getElementById('p1-health');
+    p1HealthEl.style.width = `${p1HpPct}%`;
+    p1HealthEl.style.filter = p1Low ? 'hue-rotate(-38deg) saturate(1.35)' : 'none';
+    hudCache.p1HpPct = p1HpPct;
+    hudCache.p1Low = p1Low;
+  }
+
+  if (p2HpPct !== hudCache.p2HpPct || p2Low !== hudCache.p2Low) {
+    const p2HealthEl = document.getElementById('p2-health');
+    p2HealthEl.style.width = `${p2HpPct}%`;
+    p2HealthEl.style.filter = p2Low ? 'brightness(1.18) saturate(1.3)' : 'none';
+    hudCache.p2HpPct = p2HpPct;
+    hudCache.p2Low = p2Low;
+  }
+
+  const p1En = Math.round(p1.energy);
+  const p2En = Math.round(p2.energy);
+  const p1Mega = p1.energy >= MEGA_MIN_ENERGY;
+  const p2Mega = p2.energy >= MEGA_MIN_ENERGY;
+
+  if (p1En !== hudCache.p1En || p1Mega !== hudCache.p1Mega) {
+    const p1EnergyEl = document.getElementById('p1-energy');
+    p1EnergyEl.style.width = `${p1En}%`;
+    p1EnergyEl.classList.toggle('mega-ready', p1Mega);
+    hudCache.p1En = p1En;
+    hudCache.p1Mega = p1Mega;
+  }
+
+  if (p2En !== hudCache.p2En || p2Mega !== hudCache.p2Mega) {
+    const p2EnergyEl = document.getElementById('p2-energy');
+    p2EnergyEl.style.width = `${p2En}%`;
+    p2EnergyEl.classList.toggle('mega-ready', p2Mega);
+    hudCache.p2En = p2En;
+    hudCache.p2Mega = p2Mega;
+  }
+}
+
+function loop(now = performance.now()) {
+  if (!gameRunning) return;
+
+  const rawElapsed = now - lastFrameTime;
+  lastFrameTime = now;
+  const dt = Math.min(Math.max(rawElapsed / FRAME_MS, 0.25), 2.5);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawStageBackground(selectedStage, dt);
 
   if (dirHistoryDecay > 0) {
-    dirHistoryDecay--;
+    dirHistoryDecay = Math.max(0, dirHistoryDecay - dt);
     if (dirHistoryDecay === 0) dirHistory = [];
   }
 
@@ -2271,31 +2356,14 @@ function loop() {
     p1.isCrouching = false;
   }
 
-  updateAI();
-  p1.update(p2, false);
-  p2.update(p1, gameMode === 'online');
+  updateAI(dt);
+  p1.update(p2, false, dt);
+  p2.update(p1, gameMode === 'online', dt);
   checkCombatCollisions();
 
   if (gameMode === 'online') pushMyOnlineState();
 
-  const p1HpPct = Math.max(0, (p1.hp / p1.maxHp) * 100);
-  const p2HpPct = Math.max(0, (p2.hp / p2.maxHp) * 100);
-
-  const p1HealthEl = document.getElementById('p1-health');
-  const p2HealthEl = document.getElementById('p2-health');
-
-  p1HealthEl.style.width = `${p1HpPct}%`;
-  p2HealthEl.style.width = `${p2HpPct}%`;
-
-  p1HealthEl.style.filter = p1HpPct <= 30 ? 'hue-rotate(-38deg) saturate(1.35)' : 'none';
-  p2HealthEl.style.filter = p2HpPct <= 30 ? 'brightness(1.18) saturate(1.3)' : 'none';
-
-  const p1EnergyEl = document.getElementById('p1-energy');
-  const p2EnergyEl = document.getElementById('p2-energy');
-  p1EnergyEl.style.width = `${p1.energy}%`;
-  p2EnergyEl.style.width = `${p2.energy}%`;
-  p1EnergyEl.classList.toggle('mega-ready', p1.energy >= MEGA_MIN_ENERGY);
-  p2EnergyEl.classList.toggle('mega-ready', p2.energy >= MEGA_MIN_ENERGY);
+  syncHudIfChanged();
 
   p1.draw();
   p2.draw();
