@@ -251,10 +251,29 @@ const ROUND_AUDIO = {
   3: { src: 'sonidos_rounds/FINAL_ROUND.mp3', durationMs: 1200 }
 };
 
+const FIGHT_AUDIO_SRC = 'sonidos_rounds/FIGHT.mp3';
+
 let bgMusic = null;
 let activeRoundAudio = null;
+let activeFightAudio = null;
+let roundStartTimeout = null;
+let fightBannerTimeout = null;
 let soundEnabled = true;
 let audioCtx = null;
+
+function clearRoundStartTimeout() {
+  if (roundStartTimeout) {
+    clearTimeout(roundStartTimeout);
+    roundStartTimeout = null;
+  }
+}
+
+function clearFightBannerTimeout() {
+  if (fightBannerTimeout) {
+    clearTimeout(fightBannerTimeout);
+    fightBannerTimeout = null;
+  }
+}
 
 function playStageMusic(stageId) {
   stopStageMusic();
@@ -290,6 +309,16 @@ function stopRoundAudio() {
   }
 }
 
+function stopFightAudio() {
+  if (activeFightAudio) {
+    try {
+      activeFightAudio.pause();
+      activeFightAudio.currentTime = 0;
+    } catch (_) {}
+    activeFightAudio = null;
+  }
+}
+
 function playRoundAudio(roundNum) {
   stopRoundAudio();
   if (!soundEnabled) return;
@@ -306,12 +335,50 @@ function playRoundAudio(roundNum) {
   } catch (_) {}
 }
 
+function playFightAudio() {
+  stopFightAudio();
+  if (!soundEnabled || !FIGHT_AUDIO_SRC) return;
+  ensureAudio();
+  try {
+    const sfx = new Audio();
+    sfx.preload = 'auto';
+    sfx.volume = 0.78;
+    sfx.src = FIGHT_AUDIO_SRC;
+    activeFightAudio = sfx;
+    sfx.play().catch(() => {});
+  } catch (_) {}
+}
+
 function hideFightImage() {
+  clearFightBannerTimeout();
   const img = document.getElementById('fight-banner-img');
   if (img) {
     img.classList.remove('show');
     img.classList.add('hidden');
   }
+}
+
+function showFightImage(duration = 700, onDone) {
+  hideFightImage();
+  const img = document.getElementById('fight-banner-img');
+  playFightAudio();
+
+  if (!img) {
+    fightBannerTimeout = setTimeout(() => {
+      fightBannerTimeout = null;
+      if (onDone) onDone();
+    }, duration);
+    return;
+  }
+
+  img.classList.remove('hidden');
+  requestAnimationFrame(() => img.classList.add('show'));
+
+  fightBannerTimeout = setTimeout(() => {
+    fightBannerTimeout = null;
+    hideFightImage();
+    if (onDone) onDone();
+  }, duration);
 }
 
 function ensureAudio() {
@@ -387,6 +454,7 @@ function toggleSound() {
   } else {
     stopStageMusic();
     stopRoundAudio();
+    stopFightAudio();
   }
 }
 
@@ -1307,8 +1375,7 @@ function endsWithPattern(pattern) {
 }
 
 function resolveDirectionalSpecialOrAttack(baseAttackType) {
-  if (!p1 || !gameRunning) return;
-  if (!roundActive) roundActive = true;
+  if (!p1 || !gameRunning || !roundActive) return;
 
   const forwardToken = p1.facing === 1 ? 'right' : 'left';
   const backToken = p1.facing === 1 ? 'left' : 'right';
@@ -1422,7 +1489,7 @@ class Fighter {
   }
 
   dash() {
-    if (!gameRunning || this.dashCooldown > 0 || this.hitstun > 0 || this.isBlocking) return;
+    if (!gameRunning || !roundActive || this.dashCooldown > 0 || this.hitstun > 0 || this.isBlocking) return;
     this.isDashing = true;
     this.dashTimer = 9;
     this.dashCooldown = 36;
@@ -1444,7 +1511,7 @@ class Fighter {
   }
 
   attack(type, forceRemote = false) {
-    if (!gameRunning && !forceRemote) return;
+    if ((!gameRunning || !roundActive) && !forceRemote) return;
     if (!forceRemote && (this.attackCooldown > 0 || this.hitstun > 0 || this.isBlocking)) {
       if (this.attackCooldown > 0 && this.attackCooldown <= 8) {
         bufferedAttack = type;
@@ -1542,7 +1609,7 @@ class Fighter {
   }
 
   jump() {
-    if (!gameRunning) return;
+    if (!gameRunning || !roundActive) return;
     if (this.isGrounded && this.hitstun <= 0 && !this.isBlocking) {
       this.vy = -15.5;
       this.isGrounded = false;
@@ -1796,7 +1863,7 @@ function updateAI(dt = 1) {
 }
 
 function checkCombatCollisions() {
-  if (!p1 || !p2) return;
+  if (!p1 || !p2 || !roundActive) return;
   [
     { attacker: p1, defender: p2 },
     { attacker: p2, defender: p1 }
@@ -1867,8 +1934,10 @@ function createFightersForRound() {
 }
 
 function initRound(roundNum) {
+  clearRoundStartTimeout();
+  stopFightAudio();
   currentRound = roundNum;
-  roundActive = true;
+  roundActive = false;
   matchEndedVisual = false;
   impactSparks = [];
   hideFightImage();
@@ -1882,19 +1951,33 @@ function initRound(roundNum) {
 
   createFightersForRound();
 
-  if (gameMode !== 'training') {
-    const label = roundNum === 3 ? 'FINAL ROUND' : `ROUND ${roundNum}`;
-    showBanner(label, 900);
-    playRoundAudio(roundNum);
+  if (gameMode === 'training') {
+    roundActive = true;
+    return;
   }
+
+  const cfg = ROUND_AUDIO[roundNum] || { durationMs: 1200 };
+  const label = roundNum === 3 ? 'FINAL ROUND' : `ROUND ${roundNum}`;
+  showBanner(label, cfg.durationMs);
+  playRoundAudio(roundNum);
+
+  roundStartTimeout = setTimeout(() => {
+    roundStartTimeout = null;
+    if (!gameRunning) return;
+    showFightImage(700, () => {
+      if (gameRunning) roundActive = true;
+    });
+  }, cfg.durationMs);
 }
 
 function handleRoundEnd() {
   if (!roundActive || !p1 || !p2) return;
+  clearRoundStartTimeout();
   roundActive = false;
   clearAllDirections();
   hideFightImage();
   stopRoundAudio();
+  stopFightAudio();
   playSfx('ko');
 
   const p1Ratio = p1.hp / p1.maxHp;
@@ -1974,11 +2057,13 @@ function toggleHitboxes() {
 }
 
 async function endMatch() {
+  clearRoundStartTimeout();
   roundActive = false;
   matchEndedVisual = true;
   clearAllDirections();
   hideFightImage();
   stopRoundAudio();
+  stopFightAudio();
   if (bgMusic) bgMusic.volume = 0.08;
   clearInterval(timerInterval);
 
@@ -2033,10 +2118,12 @@ async function endMatch() {
 
 function returnToMenu() {
   stopPreviewLoop();
+  clearRoundStartTimeout();
   clearAllDirections();
   hideFightImage();
   stopStageMusic();
   stopRoundAudio();
+  stopFightAudio();
   gameRunning = false;
   roundActive = false;
   matchEndedVisual = false;
@@ -2103,7 +2190,7 @@ function loop(now = performance.now()) {
       if (dirHistoryDecay === 0) dirHistory = [];
     }
 
-    if (p1 && !matchEndedVisual && p1.hitstun <= 0 && !p1.isBlocking && !p1.isDashing) {
+    if (p1 && roundActive && !matchEndedVisual && p1.hitstun <= 0 && !p1.isBlocking && !p1.isDashing) {
       p1.isCrouching = p1.isGrounded && dirState.down;
       if (!p1.isCrouching) {
         if (dirState.left) p1.vx = -p1.profile.moveSpeed;
