@@ -1096,6 +1096,7 @@ const stageBgImages = {
   solar: null,
   abyss: null
 };
+
 const STAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'jfif'];
 
 function loadStageSprite(stageId, extIndex = 0) {
@@ -2277,8 +2278,17 @@ function loop() {
 
   if (gameMode === 'online') pushMyOnlineState();
 
-  document.getElementById('p1-health').style.width = `${(p1.hp / p1.maxHp) * 100}%`;
-  document.getElementById('p2-health').style.width = `${(p2.hp / p2.maxHp) * 100}%`;
+  const p1HpPct = Math.max(0, (p1.hp / p1.maxHp) * 100);
+  const p2HpPct = Math.max(0, (p2.hp / p2.maxHp) * 100);
+
+  const p1HealthEl = document.getElementById('p1-health');
+  const p2HealthEl = document.getElementById('p2-health');
+
+  p1HealthEl.style.width = `${p1HpPct}%`;
+  p2HealthEl.style.width = `${p2HpPct}%`;
+
+  p1HealthEl.style.filter = p1HpPct <= 30 ? 'hue-rotate(-38deg) saturate(1.35)' : 'none';
+  p2HealthEl.style.filter = p2HpPct <= 30 ? 'brightness(1.18) saturate(1.3)' : 'none';
 
   const p1EnergyEl = document.getElementById('p1-energy');
   const p2EnergyEl = document.getElementById('p2-energy');
