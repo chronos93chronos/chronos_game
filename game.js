@@ -26,6 +26,8 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas ? canvas.getContext('2d', { alpha: false }) : null;
 const previewCanvas = document.getElementById('previewCanvas');
 const previewCtx = previewCanvas ? previewCanvas.getContext('2d') : null;
+const previewCanvasP2 = document.getElementById('previewCanvasP2');
+const previewCtxP2 = previewCanvasP2 ? previewCanvasP2.getContext('2d') : null;
 const menuBgCanvas = document.getElementById('menuBgCanvas');
 const menuBgCtx = menuBgCanvas ? menuBgCanvas.getContext('2d', { alpha: false }) : null;
 
@@ -987,12 +989,20 @@ function openSelectScreen(mode) {
   document.getElementById('select-mode-title').textContent = modeLabels[mode] || 'ELIGE TU LUCHADOR';
 
   const keys = Object.keys(CHARACTERS);
-  selectedP2Char = keys[Math.floor(Math.random() * keys.length)];
+  const candidates = keys.filter((k) => k !== selectedP1Char);
+  selectedP2Char = candidates[Math.floor(Math.random() * candidates.length)] || keys[0];
 
   renderRoster();
   renderStages();
   updateDetailPanel();
   startPreviewLoop();
+}
+
+function cycleP2Character() {
+  const keys = Object.keys(CHARACTERS);
+  const idx = keys.indexOf(selectedP2Char);
+  selectedP2Char = keys[(idx + 1) % keys.length];
+  updateDetailPanel();
 }
 
 function cancelSelection() {
@@ -1062,30 +1072,56 @@ function renderStages() {
 
 function updateDetailPanel() {
   const char = CHARACTERS[selectedP1Char] || CHARACTERS.chronos;
+  const p2Char = CHARACTERS[selectedP2Char] || CHARACTERS.valkiria;
+
   document.getElementById('preview-name').textContent = char.name;
   document.getElementById('preview-name').style.color = char.accent;
-  document.getElementById('preview-role').textContent = `${char.role} • HP ${char.maxHp}`;
+  document.getElementById('preview-role').textContent = `${char.role} • ${char.maxHp} HP`;
   document.getElementById('preview-bio').textContent = char.bio;
   document.getElementById('stat-spd').style.width = `${char.stats.spd}%`;
   document.getElementById('stat-atk').style.width = `${char.stats.atk}%`;
   document.getElementById('stat-def').style.width = `${char.stats.def}%`;
+
+  const p2NameEl = document.getElementById('p2-preview-name');
+  const p2RoleEl = document.getElementById('p2-preview-role');
+  if (p2NameEl) {
+    p2NameEl.textContent = p2Char.name;
+    p2NameEl.style.color = p2Char.accent;
+  }
+  if (p2RoleEl) {
+    p2RoleEl.textContent = `${p2Char.role} • ${p2Char.maxHp} HP`;
+  }
+
   renderMovelist(char);
 }
 
 let previewTick = 0;
 function startPreviewLoop() {
   stopPreviewLoop();
-  if (!previewCtx || !previewCanvas) return;
+  if ((!previewCtx || !previewCanvas) && (!previewCtxP2 || !previewCanvasP2)) return;
   function drawPreview() {
     previewTick++;
-    previewCtx.save();
-    try {
-      previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
-      previewCtx.fillStyle = '#1f2937';
-      previewCtx.fillRect(15, 148, 140, 4);
-      drawCharacterMaqueta(previewCtx, selectedP1Char, 58, 36, 54, 112, 1, { animTick: previewTick });
-    } finally {
-      previewCtx.restore();
+    if (previewCtx && previewCanvas) {
+      previewCtx.save();
+      try {
+        previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+        previewCtx.fillStyle = '#1f2937';
+        previewCtx.fillRect(15, 148, 140, 4);
+        drawCharacterMaqueta(previewCtx, selectedP1Char, 58, 36, 54, 112, 1, { animTick: previewTick });
+      } finally {
+        previewCtx.restore();
+      }
+    }
+    if (previewCtxP2 && previewCanvasP2) {
+      previewCtxP2.save();
+      try {
+        previewCtxP2.clearRect(0, 0, previewCanvasP2.width, previewCanvasP2.height);
+        previewCtxP2.fillStyle = '#1f2937';
+        previewCtxP2.fillRect(15, 148, 140, 4);
+        drawCharacterMaqueta(previewCtxP2, selectedP2Char, 58, 36, 54, 112, -1, { animTick: previewTick });
+      } finally {
+        previewCtxP2.restore();
+      }
     }
     previewAnimId = requestAnimationFrame(drawPreview);
   }

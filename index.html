@@ -1,307 +1,288 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="icon" href="data:,">
-  <title>Chronos Arena 2D</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CHRONOS ARENA — Arcade Fighting</title>
+  <link rel="stylesheet" href="style.css?v=1.2" />
 </head>
 <body>
-  <!-- Aviso para girar el celular -->
-  <div id="rotate-warning">
-    <div class="rotate-box">
-      <span>📱🔄</span>
-      <p>Gira tu celular en horizontal para jugar</p>
+  <!-- MENÚ PRINCIPAL ARCADE -->
+  <section id="menu-screen" class="arcade-menu">
+    <canvas id="menuBgCanvas"></canvas>
+    <div class="arcade-vignette"></div>
+
+    <div class="arcade-shell">
+      <header class="arcade-topbar">
+        <div class="player-pill" onclick="openProfileModal()">
+          <span id="player-rank" class="rank-badge">BRONCE • 850 ELO</span>
+          <span id="player-name" class="player-sub">Invitado • Crea tu nickname en Perfil</span>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="btn-login" class="mini-btn cyan" onclick="loginWithGoogle()">Google</button>
+          <button id="btn-logout" class="mini-btn ghost hidden" onclick="logoutGoogle()">Salir</button>
+          <button class="mini-btn" onclick="openProfileModal()">Perfil</button>
+          <button class="mini-btn" onclick="openLeaderboard()">Ranking</button>
+          <button id="btn-sound" class="mini-btn" onclick="toggleSound()">🔊 Audio: ON</button>
+        </div>
+      </header>
+
+      <main class="arcade-hero">
+        <div class="arcade-title-block">
+          <span class="arcade-kicker">SYSTEM READY • 60 FPS ENGINE</span>
+          <h1 class="arcade-logo">CHRONOS <span>ARENA</span></h1>
+          <p class="arcade-tagline">INSERT COIN / ELIGE TU MODO DE COMBATE</p>
+        </div>
+
+        <nav class="arcade-modes" aria-label="Modos de juego">
+          <button class="arcade-mode-btn primary" onclick="openSelectScreen('cpu')">
+            <span class="mode-tag">01</span>
+            <span class="mode-title">VS CPU</span>
+            <span class="mode-desc">Combate estándar al mejor de 3 rondas</span>
+          </button>
+
+          <button class="arcade-mode-btn ranked" onclick="openSelectScreen('ranked')">
+            <span class="mode-tag">02</span>
+            <span class="mode-title">RANKING ELO</span>
+            <span class="mode-desc">Sube de división y guarda tu racha</span>
+          </button>
+
+          <button class="arcade-mode-btn online" onclick="openOnlineModal()">
+            <span class="mode-tag">03</span>
+            <span class="mode-title">1 VS 1 ONLINE</span>
+            <span class="mode-desc">Crea o únete a una sala por código</span>
+          </button>
+
+          <button class="arcade-mode-btn training" onclick="openSelectScreen('training')">
+            <span class="mode-tag">04</span>
+            <span class="mode-title">ENTRENAMIENTO</span>
+            <span class="mode-desc">Practica combos, especiales y hitboxes</span>
+          </button>
+        </nav>
+      </main>
+
+      <footer class="arcade-bottombar">
+        <div class="gfx-selector">
+          <span class="gfx-label">CALIDAD:</span>
+          <button id="gfx-low" class="gfx-btn" onclick="setGraphicsQuality('low')">Baja</button>
+          <button id="gfx-medium" class="gfx-btn" onclick="setGraphicsQuality('medium')">Media</button>
+          <button id="gfx-high" class="gfx-btn" onclick="setGraphicsQuality('high')">Alta</button>
+        </div>
+        <div class="arcade-credit">CHRONOS V1.2 • ARCADE EDITION</div>
+      </footer>
     </div>
-  </div>
+  </section>
 
-  <!-- Menú Principal Estilo Fighting Game -->
-  <div id="menu-screen" class="overlay menu-hero">
-    <canvas id="menuBgCanvas" class="menu-bg-canvas"></canvas>
-    <div class="hero-scrim"></div>
-    <div class="hero-glow"></div>
-
-    <header class="hero-header">
-      <span class="hero-tag">ARCADE COMPETITIVO • 2D</span>
-      <h1>CHRONOS ARENA</h1>
-      <p class="hero-subtitle">8-WAY • PATADAS • 5 COMBOS • PODERES & MEGA • 1V1 ONLINE</p>
-    </header>
-
-    <div class="player-card">
-      <div class="player-top">
-        <span id="player-rank" class="badge">BRONCE • 850 ELO</span>
-        <p id="player-name">Modo Invitado</p>
-      </div>
-
-      <div class="graphics-bar">
-        <span class="graphics-label">🎨 CALIDAD GRÁFICA:</span>
-        <div class="graphics-options" role="group" aria-label="Calidad gráfica">
-          <button type="button" id="gfx-low" class="gfx-btn" onclick="setGraphicsQuality('low')">Baja</button>
-          <button type="button" id="gfx-medium" class="gfx-btn" onclick="setGraphicsQuality('medium')">Media</button>
-          <button type="button" id="gfx-high" class="gfx-btn" onclick="setGraphicsQuality('high')">Alta</button>
-        </div>
-      </div>
-
-      <div class="auth-row">
-        <button id="btn-login" class="btn-google" onclick="loginWithGoogle()">🔑 Entrar con Gmail</button>
-        <button id="btn-profile" class="btn-profile" onclick="openProfileModal()">👤 Perfil</button>
-        <button id="btn-logout" class="btn-small hidden" onclick="logoutGoogle()">Cerrar sesión</button>
-        <button class="btn-leaderboard" onclick="openLeaderboard()">🏆 Top 10</button>
-      </div>
-    </div>
-
-    <div class="menu-buttons">
-      <button class="mode-btn" onclick="openSelectScreen('training')">
-        <span class="mode-icon">🥋</span>
-        <span>Entrenamiento</span>
-      </button>
-      <button class="mode-btn" onclick="openSelectScreen('cpu')">
-        <span class="mode-icon">🤖</span>
-        <span>VS CPU</span>
-      </button>
-      <button class="mode-btn featured" onclick="openSelectScreen('ranked')">
-        <span class="mode-icon">⚡</span>
-        <span>Ranking ELO</span>
-      </button>
-      <button class="mode-btn" onclick="openSelectScreen('online')">
-        <span class="mode-icon">⚔️</span>
-        <span>1 VS 1 Online</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Pantalla / Modal de Perfil del Jugador -->
-  <div id="profile-modal" class="overlay hidden">
-    <div class="profile-panel">
-      <div class="profile-top-bar">
-        <h2>👤 PERFIL DE LUCHADOR</h2>
-        <button class="btn-small" onclick="closeProfileModal()">✖ Cerrar</button>
-      </div>
-
-      <div class="profile-identity">
-        <span id="profile-rank-badge" class="badge">BRONCE • 850 ELO</span>
-        <p id="profile-email-info" class="subtext">Modo Invitado (Local)</p>
-        <p id="profile-created-date" class="meta-date">Cuenta creada: --</p>
-      </div>
-
-      <div class="nickname-box">
-        <label for="nickname-input">NICKNAME PERSONALIZADO</label>
-        <div class="nickname-row">
-          <input type="text" id="nickname-input" maxlength="16" placeholder="Ej: ChronosZero">
-          <button class="btn-save" onclick="saveNickname()">💾 Guardar</button>
-        </div>
-        <p id="nickname-status" class="status-msg"></p>
-      </div>
-
-      <div class="stats-grid">
-        <div class="stat-card">
-          <span class="stat-label">ELO ACTUAL</span>
-          <strong id="pstat-elo" class="stat-val accent">850</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">TOTAL PARTIDAS</span>
-          <strong id="pstat-total" class="stat-val">0</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">GANADAS</span>
-          <strong id="pstat-wins" class="stat-val win">0</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">PERDIDAS</span>
-          <strong id="pstat-losses" class="stat-val loss">0</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">% VICTORIA</span>
-          <strong id="pstat-winrate" class="stat-val">0%</strong>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">MEJOR RACHA</span>
-          <strong id="pstat-best-streak" class="stat-val gold">0</strong>
-        </div>
-      </div>
-
-      <p class="streak-note">Racha activa actual: <strong id="pstat-current-streak">0</strong></p>
-    </div>
-  </div>
-
-  <!-- Pantalla de Selección de Personaje, Movimientos y Escenario -->
-  <div id="select-screen" class="overlay hidden">
+  <!-- PANTALLA DE SELECCIÓN ESTILO ARCADE (P1 IZQUIERDA / ROSTER CENTRO / P2 DERECHA) -->
+  <section id="select-screen" class="select-arcade hidden">
     <div class="select-header">
-      <button class="btn-small" onclick="cancelSelection()">◀ Volver</button>
+      <span class="select-subtag">CHARACTER SELECT</span>
       <h2 id="select-mode-title">ELIGE TU LUCHADOR</h2>
-      <span id="select-status-badge" class="stage-pill">JUGADOR 1</span>
     </div>
 
-    <div class="select-layout">
-      <div class="left-col">
+    <div class="select-stage-layout">
+      <!-- COLUMNA IZQUIERDA: PLAYER 1 -->
+      <aside class="fighter-showcase p1-side">
+        <div class="side-tag p1-tag">PLAYER 1</div>
+        <canvas id="previewCanvas" width="170" height="160"></canvas>
+        <div class="fighter-meta">
+          <div id="preview-name" class="fighter-big-name">CHRONOS</div>
+          <div id="preview-role" class="fighter-role-line">EQUILIBRADO • 210 HP</div>
+          <p id="preview-bio" class="fighter-bio-txt"></p>
+        </div>
+
+        <div class="stats-bars">
+          <div class="stat-row">
+            <span>VEL</span>
+            <div class="bar-track"><div id="stat-spd" class="bar-fill spd"></div></div>
+          </div>
+          <div class="stat-row">
+            <span>ATQ</span>
+            <div class="bar-track"><div id="stat-atk" class="bar-fill atk"></div></div>
+          </div>
+          <div class="stat-row">
+            <span>DEF</span>
+            <div class="bar-track"><div id="stat-def" class="bar-fill def"></div></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTRO: CUADRÍCULA DE LUCHADORES + ESCENARIOS + COMANDOS -->
+      <div class="roster-center">
         <div id="roster-grid" class="roster-grid"></div>
 
-        <div class="movelist-panel">
-          <div class="movelist-header">
-            <span>📜 MOVIMIENTOS, COMBOS Y SUPERCOMBOS</span>
-            <span class="mega-hint">MEGA ≥ 70%</span>
-          </div>
+        <div class="stage-box">
+          <div class="box-label">ESCENARIO</div>
+          <div id="stage-grid" class="stage-grid"></div>
+        </div>
+
+        <div class="movelist-box">
+          <div class="box-label">TÉCNICAS Y COMBOS</div>
           <div id="movelist-content" class="movelist-content"></div>
         </div>
       </div>
 
-      <div class="detail-panel">
-        <div class="preview-stage">
-          <canvas id="previewCanvas" width="170" height="170"></canvas>
-          <div class="preview-meta">
-            <h3 id="preview-name">CHRONOS</h3>
-            <span id="preview-role" class="role-tag">EQUILIBRADO</span>
-            <p id="preview-bio" class="bio-text"></p>
-          </div>
+      <!-- COLUMNA DERECHA: PLAYER 2 / RIVAL -->
+      <aside class="fighter-showcase p2-side">
+        <div class="side-tag p2-tag">PLAYER 2</div>
+        <canvas id="previewCanvasP2" width="170" height="160"></canvas>
+        <div class="fighter-meta">
+          <div id="p2-preview-name" class="fighter-big-name">VALKIRIA</div>
+          <div id="p2-preview-role" class="fighter-role-line">RIVAL • 185 HP</div>
+          <button type="button" class="mini-btn ghost cycle-p2-btn" onclick="cycleP2Character()">Cambiar Rival</button>
         </div>
-
-        <div class="stats-box">
-          <div class="stat-row">
-            <span>VELOCIDAD</span>
-            <div class="stat-track"><div id="stat-spd" class="stat-bar spd"></div></div>
-          </div>
-          <div class="stat-row">
-            <span>ATAQUE</span>
-            <div class="stat-track"><div id="stat-atk" class="stat-bar atk"></div></div>
-          </div>
-          <div class="stat-row">
-            <span>DEFENSA</span>
-            <div class="stat-track"><div id="stat-def" class="stat-bar def"></div></div>
-          </div>
-        </div>
-
-        <div class="stage-selector">
-          <div class="stage-label">ESCENARIO DE BATALLA</div>
-          <div id="stage-grid" class="stage-grid"></div>
-        </div>
-
-        <button id="btn-confirm-fight" class="btn-fight" onclick="confirmSelection()">🔥 INICIAR COMBATE</button>
-      </div>
+      </aside>
     </div>
-  </div>
 
-  <!-- Modal 1 VS 1 Online -->
-  <div id="online-modal" class="overlay hidden">
-    <h2>⚔️ SALA PRIVADA 1 VS 1</h2>
-    <p class="subtext">Crea una sala o ingresa el código de 4 letras de tu rival</p>
+    <div class="select-action-bar">
+      <button class="arcade-cmd-btn cancel" onclick="cancelSelection()">○ CANCELAR / MENÚ</button>
+      <button class="arcade-cmd-btn confirm" onclick="confirmSelection()">✕ ACEPTAR Y PELEAR</button>
+    </div>
+  </section>
 
-    <div class="online-box">
-      <button onclick="createOnlineRoom()">➕ Crear Sala Nueva</button>
-      <div id="room-created-info" class="hidden">
-        <p>Comparte este código:</p>
-        <div id="room-code-display" class="code-box">----</div>
-        <p class="waiting-text">Esperando rival...</p>
+  <!-- CONTENEDOR DE COMBATE -->
+  <section id="game-container" class="game-container hidden">
+    <div class="hud-top">
+      <div class="hud-player">
+        <div class="hud-name-row">
+          <span id="p1-label">JUGADOR 1</span>
+          <span id="hud-rank">[BRONCE]</span>
+          <div id="p1-rounds" class="round-dots"><span class="dot"></span><span class="dot"></span></div>
+        </div>
+        <div class="hp-bar"><div id="p1-health" class="hp-fill p1"></div></div>
+        <div class="en-bar"><div id="p1-energy" class="en-fill"></div></div>
+        <div id="combo-p1" class="combo-badge hidden"></div>
       </div>
 
-      <hr>
+      <div class="hud-center">
+        <div id="timer" class="timer">60</div>
+        <button class="hud-exit-btn" onclick="returnToMenu()">Menú</button>
+      </div>
 
-      <div class="join-row">
-        <input type="text" id="join-code-input" maxlength="4" placeholder="CÓDIGO">
-        <button onclick="joinOnlineRoom()">Unirse</button>
+      <div class="hud-player right">
+        <div class="hud-name-row right">
+          <div id="p2-rounds" class="round-dots"><span class="dot"></span><span class="dot"></span></div>
+          <span id="p2-name">RIVAL</span>
+        </div>
+        <div class="hp-bar"><div id="p2-health" class="hp-fill p2"></div></div>
+        <div class="en-bar"><div id="p2-energy" class="en-fill"></div></div>
+        <div id="combo-p2" class="combo-badge hidden"></div>
       </div>
     </div>
 
-    <button class="btn-small" onclick="closeOnlineModal()">✖ Cancelar</button>
-  </div>
-
-  <!-- Modal Tabla de Ranking -->
-  <div id="leaderboard-modal" class="overlay hidden">
-    <h2>🏆 TOP 10 GLOBAL</h2>
-    <div id="leaderboard-list" class="leaderboard-box">Cargando...</div>
-    <button class="btn-small" onclick="closeLeaderboard()">✖ Cerrar</button>
-  </div>
-
-  <!-- Pantalla de Juego -->
-  <div id="game-container" class="hidden">
-    <div id="hud">
-      <div class="bar-group">
-        <div class="player-info">
-          <span id="p1-label">TÚ</span> <span id="hud-rank"></span>
-          <span class="round-dots" id="p1-rounds"><i class="dot"></i><i class="dot"></i></span>
-        </div>
-        <div class="health-bar"><div id="p1-health" class="health-fill"></div></div>
-        <div class="energy-bar">
-          <div id="p1-energy" class="energy-fill"></div>
-          <span class="mega-threshold-mark"></span>
-        </div>
-      </div>
-
-      <div id="timer">60</div>
-
-      <div class="bar-group right">
-        <div class="player-info">
-          <span class="round-dots" id="p2-rounds"><i class="dot"></i><i class="dot"></i></span>
-          <span id="p2-name">CPU</span>
-        </div>
-        <div class="health-bar"><div id="p2-health" class="health-fill enemy"></div></div>
-        <div class="energy-bar">
-          <div id="p2-energy" class="energy-fill enemy"></div>
-          <span class="mega-threshold-mark"></span>
-        </div>
-      </div>
-    </div>
-
-    <div id="round-banner" class="hidden">ROUND 1</div>
-    <img id="fight-banner-img" class="fight-img hidden" src="imagenes/fight.png" alt="FIGHT!">
-    <div id="combo-p1" class="combo-tag left hidden">2 HITS!</div>
-    <div id="combo-p2" class="combo-tag right hidden">2 HITS!</div>
-
-    <div id="top-controls">
-      <button onclick="toggleSound()" id="btn-sound">🔊 Audio: ON</button>
-      <button onclick="toggleHitboxes()" id="btn-hitbox">👁️ Hitboxes: ON</button>
-      <button onclick="returnToMenu()">✖ Salir</button>
-    </div>
-
-    <div id="training-controls" class="hidden">
+    <div id="training-controls" class="training-bar hidden">
       <button onclick="setDummyMode('idle')">Dummy: Quieto</button>
-      <button onclick="setDummyMode('block')">Dummy: Bloqueo</button>
+      <button onclick="setDummyMode('block')">Dummy: Bloquear</button>
       <button onclick="setDummyMode('jump')">Dummy: Saltar</button>
-      <button onclick="fillTrainingEnergy()">⚡ Energía 100%</button>
+      <button onclick="fillTrainingEnergy()">100% Energía</button>
+      <button id="btn-hitbox" onclick="toggleHitboxes()">👁️ Hitboxes: ON</button>
     </div>
 
-    <canvas id="gameCanvas" width="854" height="480"></canvas>
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas"></canvas>
+      <div id="round-banner" class="round-banner hidden"></div>
+      <img id="fight-banner-img" src="img/fight.png" alt="FIGHT" class="fight-banner-img hidden" />
+    </div>
 
-    <!-- Controles Táctiles Transparentes y Estilizados (8 Direcciones + Cluster de Ataques) -->
-    <div id="touch-controls">
-      <div class="dpad-8way">
-        <button id="dir-nw" class="dir-btn" title="Arriba-Izquierda">↖</button>
-        <button id="dir-n" class="dir-btn" title="Arriba">▲</button>
-        <button id="dir-ne" class="dir-btn" title="Arriba-Derecha">↗</button>
-        <button id="dir-w" class="dir-btn" title="Izquierda">◀</button>
-        <div class="dpad-center">8D</div>
-        <button id="dir-e" class="dir-btn" title="Derecha">▶</button>
-        <button id="dir-sw" class="dir-btn" title="Abajo-Izquierda">↙</button>
-        <button id="dir-s" class="dir-btn" title="Abajo / Agacharse">▼</button>
-        <button id="dir-se" class="dir-btn" title="Abajo-Derecha">↘</button>
+    <div class="touch-controls">
+      <div class="dpad-8">
+        <button id="dir-nw" class="dir-btn">↖</button>
+        <button id="dir-n" class="dir-btn">↑</button>
+        <button id="dir-ne" class="dir-btn">↗</button>
+        <button id="dir-w" class="dir-btn">←</button>
+        <div class="dpad-center">●</div>
+        <button id="dir-e" class="dir-btn">→</button>
+        <button id="dir-sw" class="dir-btn">↙</button>
+        <button id="dir-s" class="dir-btn">↓</button>
+        <button id="dir-se" class="dir-btn">↘</button>
       </div>
 
-      <div class="attack-cluster">
-        <button id="btn-dash" class="pad-ring dash-ring slot-top-left" title="Dash"><span>⚡</span><small>DASH</small></button>
-        <button id="btn-light" class="pad-ring light-ring slot-top-right" title="Puño"><span>👊</span><small>PUÑO</small></button>
-        <button id="btn-block" class="pad-ring block-ring slot-mid-left" title="Bloquear"><span>🛡️</span><small>GUARD</small></button>
-        <button id="btn-kick" class="pad-ring kick-ring slot-mid-right" title="Patada"><span>🦶</span><small>PATADA</small></button>
-        <button id="btn-heavy" class="pad-ring heavy-ring slot-bottom" title="Golpe Fuerte"><span>💥</span><small>FUERTE</small></button>
+      <div class="action-pad">
+        <button id="btn-dash" class="act-btn dash">DASH</button>
+        <button id="btn-block" class="act-btn block">GUARDIA</button>
+        <button id="btn-light" class="act-btn light">PUÑO</button>
+        <button id="btn-kick" class="act-btn kick">PATADA</button>
+        <button id="btn-heavy" class="act-btn heavy">FUERTE</button>
       </div>
     </div>
+  </section>
 
-    <!-- Mensaje Fin de Combate -->
-    <div id="result-screen" class="overlay hidden">
-      <h2 id="result-winner" class="winner-banner">GANADOR CHRONOS</h2>
-      <p id="result-title">¡VICTORIA!</p>
-      <p id="result-elo">+25 ELO</p>
-      <button onclick="returnToMenu()">Volver al Menú</button>
+  <!-- RESULTADO -->
+  <section id="result-screen" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2 id="result-title">VICTORIA</h2>
+      <p id="result-winner"></p>
+      <p id="result-elo"></p>
+      <div class="modal-actions">
+        <button class="mini-btn cyan" onclick="returnToMenu()">Volver al Menú</button>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Firebase SDKs -->
+  <!-- PERFIL -->
+  <section id="profile-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h3>PERFIL DE LUCHADOR</h3>
+      <span id="profile-rank-badge" class="rank-badge">BRONCE • 850 ELO</span>
+      <p id="profile-email-info" class="muted"></p>
+      <p id="profile-created-date" class="muted"></p>
+      <div class="nick-row">
+        <input id="nickname-input" type="text" maxlength="16" placeholder="Tu nickname (3-16 car.)" />
+        <button class="mini-btn cyan" onclick="saveNickname()">Guardar</button>
+      </div>
+      <div id="nickname-status" class="status-msg"></div>
+      <div class="stats-grid">
+        <div><span>ELO</span><strong id="pstat-elo">850</strong></div>
+        <div><span>Partidas</span><strong id="pstat-total">0</strong></div>
+        <div><span>Victorias</span><strong id="pstat-wins">0</strong></div>
+        <div><span>Derrotas</span><strong id="pstat-losses">0</strong></div>
+        <div><span>Winrate</span><strong id="pstat-winrate">0%</strong></div>
+        <div><span>Racha</span><strong id="pstat-current-streak">0</strong></div>
+        <div><span>Mejor Racha</span><strong id="pstat-best-streak">0</strong></div>
+      </div>
+      <div class="modal-actions">
+        <button class="mini-btn" onclick="closeProfileModal()">Cerrar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RANKING -->
+  <section id="leaderboard-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h3>CLASIFICACIÓN ELO</h3>
+      <div id="leaderboard-list" class="leaderboard-list"></div>
+      <div class="modal-actions">
+        <button class="mini-btn" onclick="closeLeaderboard()">Cerrar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ONLINE -->
+  <section id="online-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h3>1 VS 1 ONLINE</h3>
+      <div class="modal-actions">
+        <button class="mini-btn cyan" onclick="createOnlineRoom()">Crear Sala</button>
+      </div>
+      <div id="room-created-info" class="room-box hidden">
+        <span>Código de sala:</span>
+        <strong id="room-code-display">----</strong>
+      </div>
+      <div class="nick-row">
+        <input id="join-code-input" type="text" maxlength="4" placeholder="CÓDIGO (4 LETRAS)" />
+        <button class="mini-btn cyan" onclick="joinOnlineRoom()">Unirse</button>
+      </div>
+      <div class="modal-actions">
+        <button class="mini-btn ghost" onclick="closeOnlineModal()">Cancelar</button>
+      </div>
+    </div>
+  </section>
+
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-
-  <script src="game.js"></script>
+  <script src="game.js?v=1.2"></script>
 </body>
 </html>
