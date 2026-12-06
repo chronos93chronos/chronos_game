@@ -38,13 +38,34 @@ const GROUND_Y = 410;
 const MEGA_MIN_ENERGY = 70;
 const FRAME_MS = 1000 / 60;
 
+// --- FULLSCREEN AUTOMÁTICO EN BATALLA ---
+async function enterBattleFullscreen() {
+  try {
+    const target = document.getElementById('game-container') || document.documentElement;
+    if (target && !document.fullscreenElement && target.requestFullscreen) {
+      await target.requestFullscreen();
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  } catch (_) {}
+}
+
+async function exitBattleFullscreen() {
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      await document.exitFullscreen();
+    }
+  } catch (_) {}
+}
+
 // --- CALIDAD GRÁFICA (BAJA / MEDIA / ALTA) ---
 const GRAPHICS_PRESETS = {
   low: {
     id: 'low',
     label: 'Baja',
-    renderScale: 0.75,
-    menuScale: 0.65,
+    renderScale: 1.0,
+    menuScale: 0.75,
     speedLineCount: 8,
     drawMenuGrid: false,
     drawStageDetails: false,
@@ -365,21 +386,29 @@ function showFightImage(duration = 700, onDone) {
   const img = document.getElementById('fight-banner-img');
   playFightAudio();
 
-  if (!img) {
-    fightBannerTimeout = setTimeout(() => {
-      fightBannerTimeout = null;
-      if (onDone) onDone();
-    }, duration);
-    return;
+  const banner = document.getElementById('round-banner');
+  if (banner) {
+    banner.textContent = 'FIGHT!';
+    banner.classList.remove('hidden');
   }
 
-  img.classList.remove('hidden');
-  requestAnimationFrame(() => img.classList.add('show'));
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    hideFightImage();
+    if (banner) banner.classList.add('hidden');
+    if (onDone) onDone();
+  };
+
+  if (img) {
+    img.classList.remove('hidden');
+    requestAnimationFrame(() => img.classList.add('show'));
+  }
 
   fightBannerTimeout = setTimeout(() => {
     fightBannerTimeout = null;
-    hideFightImage();
-    if (onDone) onDone();
+    finish();
   }, duration);
 }
 
@@ -1144,6 +1173,7 @@ function confirmSelection() {
     if (onlineRole === 'host') onlineRoomRef.update({ stage: selectedStage });
     showBanner('ESPERANDO RIVAL...', 2000);
     document.getElementById('game-container').classList.remove('hidden');
+    enterBattleFullscreen();
     return;
   }
   startGame(pendingMode);
@@ -2052,6 +2082,7 @@ function startGame(mode) {
   document.getElementById('select-screen')?.classList.add('hidden');
   document.getElementById('result-screen')?.classList.add('hidden');
   document.getElementById('game-container')?.classList.remove('hidden');
+  enterBattleFullscreen();
 
   document.getElementById('training-controls')?.classList.toggle('hidden', mode !== 'training');
   const p2Profile = CHARACTERS[selectedP2Char] || CHARACTERS.chronos;
@@ -2160,6 +2191,7 @@ function returnToMenu() {
   stopStageMusic();
   stopRoundAudio();
   stopFightAudio();
+  exitBattleFullscreen();
   gameRunning = false;
   roundActive = false;
   matchEndedVisual = false;
