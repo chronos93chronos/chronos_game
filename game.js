@@ -1089,17 +1089,35 @@ function confirmSelection() {
   startGame(pendingMode);
 }
 
-// --- 4 ESCENARIOS ESTILO ANIME DE PELEA + SOPORTE SPRITE PNG/JPG EN imagenes/stages/ ---
+// --- 4 ESCENARIOS ESTILO ANIME DE PELEA + DETECCIÓN AUTOMÁTICA DE EXTENSIÓN ---
 const stageBgImages = {
-  core: new Image(),
-  neon: new Image(),
-  solar: new Image(),
-  abyss: new Image()
+  core: null,
+  neon: null,
+  solar: null,
+  abyss: null
 };
-stageBgImages.core.src = 'imagenes/stages/core.png';
-stageBgImages.neon.src = 'imagenes/stages/neon.png';
-stageBgImages.solar.src = 'imagenes/stages/solar.png';
-stageBgImages.abyss.src = 'imagenes/stages/abyss.png';
+const STAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'jfif'];
+
+function loadStageSprite(stageId, extIndex = 0) {
+  if (extIndex >= STAGE_EXTENSIONS.length) return;
+  const ext = STAGE_EXTENSIONS[extIndex];
+  const candidatePath = `imagenes/stages/${stageId}.${ext}`;
+  const img = new Image();
+
+  img.onload = () => {
+    if (img.naturalWidth > 0) {
+      stageBgImages[stageId] = img;
+    }
+  };
+
+  img.onerror = () => {
+    loadStageSprite(stageId, extIndex + 1);
+  };
+
+  img.src = candidatePath;
+}
+
+['core', 'neon', 'solar', 'abyss'].forEach((id) => loadStageSprite(id, 0));
 
 let stageTick = 0;
 
@@ -1129,7 +1147,6 @@ function drawStageBackground(stageId) {
     ctx.arc(w * 0.5, 215, 105, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Silueta urbana y torres de energía
     const towers = [
       { x: 25, w: 68, h: 155, accent: '#00f2fe' },
       { x: 112, w: 84, h: 195, accent: '#ec4899' },
@@ -1147,7 +1164,6 @@ function drawStageBackground(stageId) {
       ctx.globalAlpha = 1;
     });
 
-    // Plataforma de combate horizontal
     ctx.fillStyle = '#120d26';
     ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
     ctx.fillStyle = '#ec4899';
@@ -1172,7 +1188,6 @@ function drawStageBackground(stageId) {
     ctx.fillStyle = sunGrad;
     ctx.fillRect(0, 60, w, 280);
 
-    // Pilares y ruinas del santuario
     [70, 185, 620, 735].forEach((px, idx) => {
       const ph = idx % 2 === 0 ? 185 : 140;
       ctx.fillStyle = '#241108';
@@ -1196,7 +1211,6 @@ function drawStageBackground(stageId) {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, GROUND_Y);
 
-    // Grietas energéticas en el fondo
     ctx.strokeStyle = 'rgba(251, 146, 60, 0.35)';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -1208,7 +1222,6 @@ function drawStageBackground(stageId) {
     ctx.lineTo(655, 285);
     ctx.stroke();
 
-    // Formaciones rocosas de fondo
     ctx.fillStyle = '#18070b';
     ctx.beginPath();
     ctx.moveTo(0, GROUND_Y);
@@ -1229,7 +1242,6 @@ function drawStageBackground(stageId) {
     return;
   }
 
-  // Escenario 'core': Santuario Energético Cian & Acero
   const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
   sky.addColorStop(0, '#07101f');
   sky.addColorStop(0.6, '#0d223b');
@@ -1237,7 +1249,6 @@ function drawStageBackground(stageId) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, GROUND_Y);
 
-  // Anillo de energía central
   const ringPulse = 1 + 0.04 * Math.sin(stageTick * 0.07);
   ctx.strokeStyle = 'rgba(0, 242, 254, 0.32)';
   ctx.lineWidth = 3;
@@ -1251,7 +1262,6 @@ function drawStageBackground(stageId) {
   ctx.ellipse(w * 0.5, GROUND_Y - 26, 130, 16, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Estructuras laterales
   [45, 145, 665, 765].forEach((bx, i) => {
     const bh = i % 2 === 0 ? 170 : 125;
     ctx.fillStyle = '#091526';
@@ -1260,7 +1270,6 @@ function drawStageBackground(stageId) {
     ctx.fillRect(bx + 10, GROUND_Y - bh + 18, 4, bh - 30);
   });
 
-  // Piso de combate
   ctx.fillStyle = '#0e1726';
   ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
   ctx.fillStyle = '#00f2fe';
