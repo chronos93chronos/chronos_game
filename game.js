@@ -39,11 +39,12 @@ const MEGA_MIN_ENERGY = 70;
 const FRAME_MS = 1000 / 60;
 
 // --- FULLSCREEN AUTOMÁTICO EN BATALLA ---
-async function enterBattleFullscreen() {
+function enterBattleFullscreen() {
   try {
-    const target = document.getElementById('game-container') || document.documentElement;
+    const target = document.documentElement;
     if (target && !document.fullscreenElement && target.requestFullscreen) {
-      await target.requestFullscreen();
+      const req = target.requestFullscreen();
+      if (req && typeof req.catch === 'function') req.catch(() => {});
     }
     if (screen.orientation && screen.orientation.lock) {
       screen.orientation.lock('landscape').catch(() => {});
@@ -51,10 +52,11 @@ async function enterBattleFullscreen() {
   } catch (_) {}
 }
 
-async function exitBattleFullscreen() {
+function exitBattleFullscreen() {
   try {
     if (document.fullscreenElement && document.exitFullscreen) {
-      await document.exitFullscreen();
+      const ext = document.exitFullscreen();
+      if (ext && typeof ext.catch === 'function') ext.catch(() => {});
     }
   } catch (_) {}
 }
@@ -1818,21 +1820,41 @@ function bindTouch(id, onStart, onEnd) {
   const btn = document.getElementById(id);
   if (!btn) return;
 
+  let activePointerId = null;
+
   const handlePress = (e) => {
     if (e.cancelable) e.preventDefault();
+    if (activePointerId !== null && e.pointerId !== undefined && activePointerId !== e.pointerId) return;
+    activePointerId = e.pointerId !== undefined ? e.pointerId : 'touch';
+    try {
+      if (btn.setPointerCapture && e.pointerId !== undefined) {
+        btn.setPointerCapture(e.pointerId);
+      }
+    } catch (_) {}
     btn.classList.add('active');
     onStart();
   };
 
   const handleRelease = (e) => {
+    if (e && activePointerId !== null && activePointerId !== 'touch' && e.pointerId !== undefined && e.pointerId !== activePointerId) {
+      return;
+    }
     if (e && e.cancelable) e.preventDefault();
+    if (btn && activePointerId !== null && activePointerId !== 'touch') {
+      try {
+        if (btn.hasPointerCapture && btn.hasPointerCapture(activePointerId)) {
+          btn.releasePointerCapture(activePointerId);
+        }
+      } catch (_) {}
+    }
+    activePointerId = null;
     btn.classList.remove('active');
     if (onEnd) onEnd();
   };
 
   btn.addEventListener('pointerdown', handlePress, { passive: false });
   btn.addEventListener('pointerup', handleRelease, { passive: false });
-  btn.addEventListener('pointercancel', handleRelease);
+  btn.addEventListener('pointercancel', handleRelease, { passive: false });
   btn.addEventListener('lostpointercapture', handleRelease);
 }
 
