@@ -18,6 +18,139 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const previewCanvas = document.getElementById('previewCanvas');
 const previewCtx = previewCanvas.getContext('2d');
+const menuBgCanvas = document.getElementById('menuBgCanvas');
+const menuBgCtx = menuBgCanvas ? menuBgCanvas.getContext('2d') : null;
+
+// --- ANIMACIÓN DE FONDO FRENÉTICO DE BASE PARA EL MENÚ INICIAL ---
+let menuBgAnimId = null;
+let menuBgTick = 0;
+const speedLines = Array.from({ length: 34 }, (_, i) => ({
+  x: (i * 97) % 1200,
+  y: (i * 53) % 700,
+  len: 80 + (i % 5) * 35,
+  spd: 14 + (i % 4) * 5,
+  hue: i % 3 === 0 ? '#00f2fe' : (i % 3 === 1 ? '#ec4899' : '#388bfd'),
+  alpha: 0.14 + (i % 4) * 0.05
+}));
+
+function resizeMenuBgCanvas() {
+  if (!menuBgCanvas) return;
+  menuBgCanvas.width = window.innerWidth || 1280;
+  menuBgCanvas.height = window.innerHeight || 720;
+}
+
+function drawMenuFrenzyBackground() {
+  if (!menuBgCanvas || !menuBgCtx) return;
+  menuBgTick++;
+  const w = menuBgCanvas.width;
+  const h = menuBgCanvas.height;
+
+  const bgGrad = menuBgCtx.createLinearGradient(0, 0, w, h);
+  bgGrad.addColorStop(0, '#070b19');
+  bgGrad.addColorStop(0.5, '#130c2e');
+  bgGrad.addColorStop(1, '#081224');
+  menuBgCtx.fillStyle = bgGrad;
+  menuBgCtx.fillRect(0, 0, w, h);
+
+  const pulse = 0.5 + 0.5 * Math.sin(menuBgTick * 0.08);
+  const arenaGrad = menuBgCtx.createRadialGradient(w * 0.5, h * 0.56, 20, w * 0.5, h * 0.56, w * 0.45);
+  arenaGrad.addColorStop(0, `rgba(0, 242, 254, ${0.12 + pulse * 0.08})`);
+  arenaGrad.addColorStop(0.55, `rgba(236, 72, 153, ${0.07 + pulse * 0.05})`);
+  arenaGrad.addColorStop(1, 'rgba(5, 8, 17, 0)');
+  menuBgCtx.fillStyle = arenaGrad;
+  menuBgCtx.fillRect(0, 0, w, h);
+
+  // Líneas de velocidad diagonales
+  menuBgCtx.save();
+  for (const line of speedLines) {
+    line.x -= line.spd * 1.35;
+    line.y += line.spd * 0.25;
+    if (line.x + line.len < 0 || line.y > h) {
+      line.x = w + Math.random() * 140;
+      line.y = Math.random() * (h * 0.85);
+    }
+    menuBgCtx.strokeStyle = line.hue;
+    menuBgCtx.globalAlpha = line.alpha;
+    menuBgCtx.lineWidth = 2;
+    menuBgCtx.beginPath();
+    menuBgCtx.moveTo(line.x, line.y);
+    menuBgCtx.lineTo(line.x + line.len, line.y - line.len * 0.18);
+    menuBgCtx.stroke();
+  }
+  menuBgCtx.restore();
+
+  // Cuadrícula arcade en el piso inferior
+  const floorTop = h * 0.72;
+  menuBgCtx.save();
+  menuBgCtx.strokeStyle = 'rgba(0, 242, 254, 0.14)';
+  menuBgCtx.lineWidth = 1;
+  const scrollOffset = (menuBgTick * 4) % 48;
+  for (let gx = -scrollOffset; gx < w + 48; gx += 48) {
+    menuBgCtx.beginPath();
+    menuBgCtx.moveTo(gx, floorTop);
+    menuBgCtx.lineTo(gx - (w * 0.5 - gx) * 0.25, h);
+    menuBgCtx.stroke();
+  }
+  for (let gy = floorTop; gy < h; gy += 22) {
+    menuBgCtx.beginPath();
+    menuBgCtx.moveTo(0, gy);
+    menuBgCtx.lineTo(w, gy);
+    menuBgCtx.stroke();
+  }
+  menuBgCtx.restore();
+
+  // Siluetas animadas de combate de base (reemplazables fácilmente)
+  const bobL = Math.sin(menuBgTick * 0.14) * 7;
+  const bobR = Math.cos(menuBgTick * 0.14) * 7;
+  const surge = Math.sin(menuBgTick * 0.09) * 18;
+  const baseGround = h * 0.77;
+
+  menuBgCtx.save();
+  menuBgCtx.globalAlpha = 0.24;
+
+  // Silueta izquierda
+  const lx = w * 0.24 + surge;
+  const ly = baseGround + bobL;
+  menuBgCtx.fillStyle = '#38bdf8';
+  menuBgCtx.fillRect(lx - 18, ly - 95, 36, 58);
+  menuBgCtx.beginPath();
+  menuBgCtx.arc(lx, ly - 108, 15, 0, Math.PI * 2);
+  menuBgCtx.fill();
+  menuBgCtx.fillRect(lx + 14, ly - 80, 32, 10);
+
+  // Silueta derecha
+  const rx = w * 0.76 - surge;
+  const ry = baseGround + bobR;
+  menuBgCtx.fillStyle = '#f472b6';
+  menuBgCtx.fillRect(rx - 18, ry - 95, 36, 58);
+  menuBgCtx.beginPath();
+  menuBgCtx.arc(rx, ry - 108, 15, 0, Math.PI * 2);
+  menuBgCtx.fill();
+  menuBgCtx.fillRect(rx - 46, ry - 80, 32, 10);
+
+  // Choque de energía central
+  menuBgCtx.strokeStyle = '#facc15';
+  menuBgCtx.lineWidth = 3;
+  menuBgCtx.beginPath();
+  menuBgCtx.arc(w * 0.5, baseGround - 72, 18 + pulse * 14, 0, Math.PI * 2);
+  menuBgCtx.stroke();
+  menuBgCtx.restore();
+}
+
+function startMenuBgLoop() {
+  if (!menuBgCanvas || menuBgAnimId) return;
+  resizeMenuBgCanvas();
+  function tickMenuBg() {
+    if (!document.getElementById('menu-screen').classList.contains('hidden')) {
+      drawMenuFrenzyBackground();
+    }
+    menuBgAnimId = requestAnimationFrame(tickMenuBg);
+  }
+  tickMenuBg();
+}
+
+window.addEventListener('resize', resizeMenuBgCanvas);
+startMenuBgLoop();
 
 // --- MÚSICA POR ESCENARIO (CARPETA audio/) Y SONIDOS DE ROUND (CARPETA sonidos_rounds/) ---
 const STAGE_MUSIC = {
@@ -83,6 +216,37 @@ function playRoundAudio(roundNum) {
   sfx.src = cfg.src;
   activeRoundAudio = sfx;
   sfx.play().catch(() => {});
+}
+
+// --- IMAGEN PNG DE FIGHT ANTES DE INICIAR LA PELEA ---
+let fightImgTimeout = null;
+
+function hideFightImage() {
+  if (fightImgTimeout) {
+    clearTimeout(fightImgTimeout);
+    fightImgTimeout = null;
+  }
+  const img = document.getElementById('fight-banner-img');
+  if (img) {
+    img.classList.remove('show');
+    img.classList.add('hidden');
+  }
+}
+
+function showFightImage(duration = 700, onDone) {
+  hideFightImage();
+  const img = document.getElementById('fight-banner-img');
+  if (!img) {
+    if (onDone) onDone();
+    return;
+  }
+  img.classList.remove('hidden');
+  requestAnimationFrame(() => img.classList.add('show'));
+
+  fightImgTimeout = setTimeout(() => {
+    hideFightImage();
+    if (gameRunning && onDone) onDone();
+  }, duration);
 }
 
 // --- MOTOR DE SONIDO DE PELEA (WEB AUDIO API) ---
@@ -1212,14 +1376,12 @@ function endsWithPattern(pattern) {
   return pattern.every((p, i) => tail[i] === p);
 }
 
-// Resuelve si un botón de ataque ejecuta Poder 1, Poder 2, Mega (≥70%) o golpe base
 function resolveDirectionalSpecialOrAttack(baseAttackType) {
   if (!p1 || !roundActive) return;
 
   const forwardToken = p1.facing === 1 ? 'right' : 'left';
   const backToken = p1.facing === 1 ? 'left' : 'right';
 
-  // Mega Ataque: requiere >= 70% de energía + secuencia (▼, Adelante, ▼, Adelante) + Fuerte o Patada
   if (
     (baseAttackType === 'heavy' || baseAttackType === 'kick') &&
     p1.energy >= MEGA_MIN_ENERGY &&
@@ -1230,7 +1392,6 @@ function resolveDirectionalSpecialOrAttack(baseAttackType) {
     return;
   }
 
-  // Poder Especial 1: requiere >= 25% energía + (▼, Adelante) + Puño o Patada
   if (
     (baseAttackType === 'light' || baseAttackType === 'kick') &&
     p1.energy >= 25 &&
@@ -1241,7 +1402,6 @@ function resolveDirectionalSpecialOrAttack(baseAttackType) {
     return;
   }
 
-  // Poder Especial 2: requiere >= 40% energía + (▼, Atrás) + Fuerte o Patada
   if (
     (baseAttackType === 'heavy' || baseAttackType === 'kick') &&
     p1.energy >= 40 &&
@@ -1786,6 +1946,7 @@ function initRound(roundNum) {
   currentRound = roundNum;
   roundActive = false;
   matchEndedVisual = false;
+  hideFightImage();
   dirHistory = [];
   bufferedAttack = null;
   bufferTimer = 0;
@@ -1818,7 +1979,9 @@ function initRound(roundNum) {
   p2.updateComboUI();
 
   if (gameMode === 'training') {
-    roundActive = true;
+    showFightImage(650, () => {
+      roundActive = true;
+    });
     return;
   }
 
@@ -1829,14 +1992,16 @@ function initRound(roundNum) {
 
   setTimeout(() => {
     if (!gameRunning) return;
-    showBanner('FIGHT!', 650);
-    roundActive = true;
+    showFightImage(700, () => {
+      roundActive = true;
+    });
   }, cfg.durationMs + 50);
 }
 
 function handleRoundEnd() {
   if (!roundActive) return;
   roundActive = false;
+  hideFightImage();
   stopRoundAudio();
   playSfx('ko');
 
@@ -1913,6 +2078,7 @@ function toggleHitboxes() {
 async function endMatch() {
   roundActive = false;
   matchEndedVisual = true;
+  hideFightImage();
   stopRoundAudio();
   if (bgMusic) bgMusic.volume = 0.08;
   clearInterval(timerInterval);
@@ -1972,6 +2138,7 @@ async function endMatch() {
 
 function returnToMenu() {
   stopPreviewLoop();
+  hideFightImage();
   stopStageMusic();
   stopRoundAudio();
   gameRunning = false;
