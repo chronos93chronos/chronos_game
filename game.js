@@ -21,6 +21,24 @@ const previewCtx = previewCanvas.getContext('2d');
 const menuBgCanvas = document.getElementById('menuBgCanvas');
 const menuBgCtx = menuBgCanvas ? menuBgCanvas.getContext('2d') : null;
 
+// --- PANTALLA COMPLETA AUTOMÁTICA EN PC Y CELULAR ---
+function requestAutoFullscreen() {
+  const elem = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  try {
+    if (elem.requestFullscreen) {
+      const p = elem.requestFullscreen();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } else if (elem.webkitRequestFullscreen) {
+      elem.webkitRequestFullscreen();
+    }
+  } catch (_) {}
+}
+
+window.addEventListener('pointerdown', () => {
+  requestAutoFullscreen();
+}, { passive: true });
+
 // --- ANIMACIÓN DE FONDO FRENÉTICO DE BASE PARA EL MENÚ INICIAL ---
 let menuBgAnimId = null;
 let menuBgTick = 0;
@@ -60,7 +78,6 @@ function drawMenuFrenzyBackground() {
   menuBgCtx.fillStyle = arenaGrad;
   menuBgCtx.fillRect(0, 0, w, h);
 
-  // Líneas de velocidad diagonales
   menuBgCtx.save();
   for (const line of speedLines) {
     line.x -= line.spd * 1.35;
@@ -79,7 +96,6 @@ function drawMenuFrenzyBackground() {
   }
   menuBgCtx.restore();
 
-  // Cuadrícula arcade en el piso inferior
   const floorTop = h * 0.72;
   menuBgCtx.save();
   menuBgCtx.strokeStyle = 'rgba(0, 242, 254, 0.14)';
@@ -99,7 +115,6 @@ function drawMenuFrenzyBackground() {
   }
   menuBgCtx.restore();
 
-  // Siluetas animadas de combate de base (reemplazables fácilmente)
   const bobL = Math.sin(menuBgTick * 0.14) * 7;
   const bobR = Math.cos(menuBgTick * 0.14) * 7;
   const surge = Math.sin(menuBgTick * 0.09) * 18;
@@ -108,7 +123,6 @@ function drawMenuFrenzyBackground() {
   menuBgCtx.save();
   menuBgCtx.globalAlpha = 0.24;
 
-  // Silueta izquierda
   const lx = w * 0.24 + surge;
   const ly = baseGround + bobL;
   menuBgCtx.fillStyle = '#38bdf8';
@@ -118,7 +132,6 @@ function drawMenuFrenzyBackground() {
   menuBgCtx.fill();
   menuBgCtx.fillRect(lx + 14, ly - 80, 32, 10);
 
-  // Silueta derecha
   const rx = w * 0.76 - surge;
   const ry = baseGround + bobR;
   menuBgCtx.fillStyle = '#f472b6';
@@ -128,7 +141,6 @@ function drawMenuFrenzyBackground() {
   menuBgCtx.fill();
   menuBgCtx.fillRect(rx - 46, ry - 80, 32, 10);
 
-  // Choque de energía central
   menuBgCtx.strokeStyle = '#facc15';
   menuBgCtx.lineWidth = 3;
   menuBgCtx.beginPath();
@@ -380,7 +392,7 @@ function toggleSound() {
   }
 }
 
-// --- ROSTER DE 4 PERSONAJES CON 5 COMBOS + 2 PODERES + 1 MEGA (70%+ ENERGÍA) ---
+// --- ROSTER DE 4 PERSONAJES CON SISTEMA DE VIDA REFORMULADO PARA PELEAS MÁS LARGAS ---
 const MOVE_LABELS = {
   light: 'Puño',
   kick: 'Patada',
@@ -396,96 +408,96 @@ const CHARACTERS = {
     id: 'chronos',
     name: 'CHRONOS',
     role: 'EQUILIBRADO',
-    bio: 'Guardián del tiempo con 5 combos tácticos, pulso temporal, ráfaga y Mega Crono.',
+    bio: 'Guardián del tiempo con amplia reserva vital, 5 combos tácticos, pulso temporal y Mega Crono.',
     color: '#388bfd',
     accent: '#00f2fe',
-    maxHp: 105,
+    maxHp: 210,
     moveSpeed: 6.2,
     dashSpeed: 18,
-    lightDmg: 8,
-    kickDmg: 10,
-    heavyDmg: 16,
+    lightDmg: 5,
+    kickDmg: 7,
+    heavyDmg: 11,
     sp1Name: 'Pulso Crono',
     sp1Input: '▼ → + Puño/Patada (25% EN)',
-    sp1Dmg: 18,
+    sp1Dmg: 13,
     sp2Name: 'Ráfaga Temporal',
     sp2Input: '▼ ← + Fuerte/Patada (40% EN)',
-    sp2Dmg: 22,
+    sp2Dmg: 16,
     megaName: 'Mega Colapso Temporal',
     megaInput: '▼ → ▼ → + Fuerte/Patada (≥70% EN)',
-    megaDmg: 42,
+    megaDmg: 30,
     defenseMult: 1.0,
     stats: { spd: 72, atk: 72, def: 72 },
     combos: [
-      { seq: ['light', 'light', 'kick'], name: 'RÁFAGA TEMPORAL', bonusDmg: 10 },
-      { seq: ['crouchKick', 'heavy'], name: 'BARRIDO CRONO', bonusDmg: 12 },
-      { seq: ['jumpKick', 'light'], name: 'CAÍDA ASTRO', bonusDmg: 9 },
-      { seq: ['heavy', 'sp1'], name: 'IMPACTO PARADOJA', bonusDmg: 14 },
-      { seq: ['light', 'kick', 'heavy'], name: 'TRIÁNGULO DEL TIEMPO', bonusDmg: 15 }
+      { seq: ['light', 'light', 'kick'], name: 'RÁFAGA TEMPORAL', bonusDmg: 6 },
+      { seq: ['crouchKick', 'heavy'], name: 'BARRIDO CRONO', bonusDmg: 7 },
+      { seq: ['jumpKick', 'light'], name: 'CAÍDA ASTRO', bonusDmg: 5 },
+      { seq: ['heavy', 'sp1'], name: 'IMPACTO PARADOJA', bonusDmg: 8 },
+      { seq: ['light', 'kick', 'heavy'], name: 'TRIÁNGULO DEL TIEMPO', bonusDmg: 9 }
     ]
   },
   valkiria: {
     id: 'valkiria',
     name: 'VALKIRIA',
     role: 'VELOZ / RUSH',
-    bio: 'Presión relámpago con patadas rápidas, combos encadenados y Lanza Valquiria.',
+    bio: 'Presión relámpago con patadas rápidas, combos encadenados y combates de ritmo sostenido.',
     color: '#ec4899',
     accent: '#f472b6',
-    maxHp: 92,
+    maxHp: 185,
     moveSpeed: 7.6,
     dashSpeed: 21,
-    lightDmg: 7,
-    kickDmg: 11,
-    heavyDmg: 14,
+    lightDmg: 4,
+    kickDmg: 7,
+    heavyDmg: 10,
     sp1Name: 'Dardo Valquiria',
     sp1Input: '▼ → + Puño/Patada (25% EN)',
-    sp1Dmg: 17,
+    sp1Dmg: 12,
     sp2Name: 'Vórtice Ascendente',
     sp2Input: '▼ ← + Fuerte/Patada (40% EN)',
-    sp2Dmg: 21,
+    sp2Dmg: 15,
     megaName: 'Mega Tormenta de Alas',
     megaInput: '▼ → ▼ → + Fuerte/Patada (≥70% EN)',
-    megaDmg: 40,
-    defenseMult: 1.1,
+    megaDmg: 28,
+    defenseMult: 1.06,
     stats: { spd: 96, atk: 66, def: 55 },
     combos: [
-      { seq: ['light', 'light', 'light'], name: 'HURACÁN DE GOLPES', bonusDmg: 9 },
-      { seq: ['kick', 'kick', 'heavy'], name: 'TORMENTA DE PATADAS', bonusDmg: 13 },
-      { seq: ['crouchKick', 'kick'], name: 'TIJERA VELOZ', bonusDmg: 10 },
-      { seq: ['jumpKick', 'heavy'], name: 'ALAS DE FURIA', bonusDmg: 12 },
-      { seq: ['light', 'kick', 'sp2'], name: 'VALKIRIA ASCENDENTE', bonusDmg: 15 }
+      { seq: ['light', 'light', 'light'], name: 'HURACÁN DE GOLPES', bonusDmg: 5 },
+      { seq: ['kick', 'kick', 'heavy'], name: 'TORMENTA DE PATADAS', bonusDmg: 8 },
+      { seq: ['crouchKick', 'kick'], name: 'TIJERA VELOZ', bonusDmg: 6 },
+      { seq: ['jumpKick', 'heavy'], name: 'ALAS DE FURIA', bonusDmg: 7 },
+      { seq: ['light', 'kick', 'sp2'], name: 'VALKIRIA ASCENDENTE', bonusDmg: 9 }
     ]
   },
   titan: {
     id: 'titan',
     name: 'TITÁN',
     role: 'PESADO / TANQUE',
-    bio: 'Golpes sísmicos, patadas de demolición y Mega Coloso de alto impacto.',
+    bio: 'Gran resistencia vital, golpes sísmicos medidos y Mega Cataclismo.',
     color: '#f97316',
     accent: '#facc15',
-    maxHp: 125,
+    maxHp: 250,
     moveSpeed: 5.0,
     dashSpeed: 15,
-    lightDmg: 10,
-    kickDmg: 13,
-    heavyDmg: 21,
+    lightDmg: 6,
+    kickDmg: 9,
+    heavyDmg: 14,
     sp1Name: 'Onda Sísmica',
     sp1Input: '▼ → + Puño/Patada (25% EN)',
-    sp1Dmg: 22,
+    sp1Dmg: 15,
     sp2Name: 'Carga Colosal',
     sp2Input: '▼ ← + Fuerte/Patada (40% EN)',
-    sp2Dmg: 26,
+    sp2Dmg: 18,
     megaName: 'Mega Cataclismo',
     megaInput: '▼ → ▼ → + Fuerte/Patada (≥70% EN)',
-    megaDmg: 48,
-    defenseMult: 0.82,
+    megaDmg: 34,
+    defenseMult: 0.85,
     stats: { spd: 48, atk: 95, def: 94 },
     combos: [
-      { seq: ['heavy', 'heavy'], name: 'DEMOLICIÓN DOBLE', bonusDmg: 14 },
-      { seq: ['crouchKick', 'heavy'], name: 'TEMBLOR DE TIERRA', bonusDmg: 15 },
-      { seq: ['kick', 'heavy'], name: 'MARTILLO COLOSO', bonusDmg: 13 },
-      { seq: ['light', 'heavy', 'sp1'], name: 'SEÍSMO DE ACERO', bonusDmg: 16 },
-      { seq: ['jumpKick', 'sp2'], name: 'METEORO TITÁN', bonusDmg: 17 }
+      { seq: ['heavy', 'heavy'], name: 'DEMOLICIÓN DOBLE', bonusDmg: 8 },
+      { seq: ['crouchKick', 'heavy'], name: 'TEMBLOR DE TIERRA', bonusDmg: 9 },
+      { seq: ['kick', 'heavy'], name: 'MARTILLO COLOSO', bonusDmg: 8 },
+      { seq: ['light', 'heavy', 'sp1'], name: 'SEÍSMO DE ACERO', bonusDmg: 10 },
+      { seq: ['jumpKick', 'sp2'], name: 'METEORO TITÁN', bonusDmg: 11 }
     ]
   },
   sombra: {
@@ -495,29 +507,29 @@ const CHARACTERS = {
     bio: 'Encadenamientos precisos, emboscadas desde las sombras y Mega Eclipse.',
     color: '#a855f7',
     accent: '#c084fc',
-    maxHp: 100,
+    maxHp: 200,
     moveSpeed: 6.8,
     dashSpeed: 19.5,
-    lightDmg: 9,
-    kickDmg: 11,
-    heavyDmg: 18,
+    lightDmg: 5,
+    kickDmg: 8,
+    heavyDmg: 12,
     sp1Name: 'Lanza Umbría',
     sp1Input: '▼ → + Puño/Patada (25% EN)',
-    sp1Dmg: 19,
+    sp1Dmg: 13,
     sp2Name: 'Paso Espectral',
     sp2Input: '▼ ← + Fuerte/Patada (40% EN)',
-    sp2Dmg: 23,
+    sp2Dmg: 16,
     megaName: 'Mega Eclipse Total',
     megaInput: '▼ → ▼ → + Fuerte/Patada (≥70% EN)',
-    megaDmg: 44,
+    megaDmg: 31,
     defenseMult: 0.96,
     stats: { spd: 82, atk: 84, def: 65 },
     combos: [
-      { seq: ['light', 'kick', 'kick'], name: 'DANZA DE SOMBRAS', bonusDmg: 12 },
-      { seq: ['crouchKick', 'light', 'heavy'], name: 'EMBOSCADA NOCTURNA', bonusDmg: 14 },
-      { seq: ['jumpKick', 'kick'], name: 'CUCHILLA AÉREA', bonusDmg: 11 },
-      { seq: ['kick', 'sp1'], name: 'VACÍO SOMBRÍO', bonusDmg: 13 },
-      { seq: ['light', 'heavy', 'sp2'], name: 'ECLIPSE TOTAL', bonusDmg: 16 }
+      { seq: ['light', 'kick', 'kick'], name: 'DANZA DE SOMBRAS', bonusDmg: 7 },
+      { seq: ['crouchKick', 'light', 'heavy'], name: 'EMBOSCADA NOCTURNA', bonusDmg: 8 },
+      { seq: ['jumpKick', 'kick'], name: 'CUCHILLA AÉREA', bonusDmg: 6 },
+      { seq: ['kick', 'sp1'], name: 'VACÍO SOMBRÍO', bonusDmg: 8 },
+      { seq: ['light', 'heavy', 'sp2'], name: 'ECLIPSE TOTAL', bonusDmg: 10 }
     ]
   }
 };
@@ -914,6 +926,7 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
 // --- PANTALLA DE SELECCIÓN (PERSONAJES + MOVELIST + 4 ESCENARIOS) ---
 function openSelectScreen(mode) {
   ensureAudio();
+  requestAutoFullscreen();
   pendingMode = mode;
   document.getElementById('menu-screen').classList.add('hidden');
   document.getElementById('select-screen').classList.remove('hidden');
@@ -963,7 +976,7 @@ function renderRoster() {
         <span class="char-card-name">${char.name}</span>
         <span class="char-swatch" style="background:${char.color}; box-shadow:0 0 8px ${char.color};"></span>
       </div>
-      <span class="char-card-role">${char.role}</span>
+      <span class="char-card-role">${char.role} • ${char.maxHp} HP</span>
     `;
     grid.appendChild(btn);
   });
@@ -1019,7 +1032,7 @@ function updateDetailPanel() {
   const char = CHARACTERS[selectedP1Char];
   document.getElementById('preview-name').textContent = char.name;
   document.getElementById('preview-name').style.color = char.accent;
-  document.getElementById('preview-role').textContent = char.role;
+  document.getElementById('preview-role').textContent = `${char.role} • HP ${char.maxHp}`;
   document.getElementById('preview-bio').textContent = char.bio;
 
   document.getElementById('stat-spd').style.width = `${char.stats.spd}%`;
@@ -1056,6 +1069,7 @@ function stopPreviewLoop() {
 
 function confirmSelection() {
   stopPreviewLoop();
+  requestAutoFullscreen();
   document.getElementById('select-screen').classList.add('hidden');
 
   if (pendingMode === 'online' && onlineRoomRef) {
@@ -1075,98 +1089,179 @@ function confirmSelection() {
   startGame(pendingMode);
 }
 
-// --- 4 ESCENARIOS EN CANVAS ---
+// --- 4 ESCENARIOS ESTILO ANIME DE PELEA + SOPORTE SPRITE PNG/JPG EN imagenes/stages/ ---
+const stageBgImages = {
+  core: new Image(),
+  neon: new Image(),
+  solar: new Image(),
+  abyss: new Image()
+};
+stageBgImages.core.src = 'imagenes/stages/core.png';
+stageBgImages.neon.src = 'imagenes/stages/neon.png';
+stageBgImages.solar.src = 'imagenes/stages/solar.png';
+stageBgImages.abyss.src = 'imagenes/stages/abyss.png';
+
+let stageTick = 0;
+
 function drawStageBackground(stageId) {
+  stageTick++;
   const w = canvas.width;
   const h = canvas.height;
 
+  const customImg = stageBgImages[stageId];
+  if (customImg && customImg.complete && customImg.naturalWidth > 0) {
+    ctx.drawImage(customImg, 0, 0, w, h);
+    return;
+  }
+
   if (stageId === 'neon') {
-    const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    grad.addColorStop(0, '#09071a');
-    grad.addColorStop(0.6, '#1b1140');
-    grad.addColorStop(1, '#2c124f');
-    ctx.fillStyle = grad;
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, '#060514');
+    sky.addColorStop(0.55, '#190c38');
+    sky.addColorStop(1, '#311052');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, GROUND_Y);
 
-    ctx.fillStyle = '#0e0b24';
-    [40, 140, 260, 420, 560, 700].forEach((bx, i) => {
-      const bw = 75 + (i % 2) * 25;
-      const bh = 130 + (i % 3) * 45;
-      ctx.fillRect(bx, GROUND_Y - bh, bw, bh);
-    });
-    ctx.fillStyle = 'rgba(236, 72, 153, 0.25)';
-    ctx.fillRect(90, 170, 110, 5);
-    ctx.fillStyle = 'rgba(0, 242, 254, 0.25)';
-    ctx.fillRect(580, 145, 140, 5);
+    const pulse = 0.65 + 0.35 * Math.sin(stageTick * 0.06);
+    ctx.strokeStyle = `rgba(236, 72, 153, ${0.22 * pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(w * 0.5, 215, 105, 0, Math.PI * 2);
+    ctx.stroke();
 
-    ctx.fillStyle = '#15102b';
+    // Silueta urbana y torres de energía
+    const towers = [
+      { x: 25, w: 68, h: 155, accent: '#00f2fe' },
+      { x: 112, w: 84, h: 195, accent: '#ec4899' },
+      { x: 215, w: 62, h: 130, accent: '#38bdf8' },
+      { x: 565, w: 72, h: 145, accent: '#ec4899' },
+      { x: 655, w: 92, h: 205, accent: '#00f2fe' },
+      { x: 762, w: 66, h: 160, accent: '#f472b6' }
+    ];
+    towers.forEach((t) => {
+      ctx.fillStyle = '#0b081d';
+      ctx.fillRect(t.x, GROUND_Y - t.h, t.w, t.h);
+      ctx.fillStyle = t.accent;
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(t.x + 6, GROUND_Y - t.h + 14, 3, t.h - 24);
+      ctx.globalAlpha = 1;
+    });
+
+    // Plataforma de combate horizontal
+    ctx.fillStyle = '#120d26';
     ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
     ctx.fillStyle = '#ec4899';
     ctx.fillRect(0, GROUND_Y, w, 3);
+    ctx.fillStyle = 'rgba(0, 242, 254, 0.25)';
+    ctx.fillRect(0, GROUND_Y + 6, w, 2);
     return;
   }
 
   if (stageId === 'solar') {
-    const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    grad.addColorStop(0, '#1e1b18');
-    grad.addColorStop(0.65, '#452713');
-    grad.addColorStop(1, '#78350f');
-    ctx.fillStyle = grad;
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, '#140c08');
+    sky.addColorStop(0.55, '#3d1b0c');
+    sky.addColorStop(1, '#7c2d12');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, GROUND_Y);
 
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
-    ctx.beginPath();
-    ctx.arc(w / 2, 180, 95, 0, Math.PI * 2);
-    ctx.fill();
+    const aura = 0.7 + 0.3 * Math.cos(stageTick * 0.05);
+    const sunGrad = ctx.createRadialGradient(w * 0.5, 200, 10, w * 0.5, 200, 130);
+    sunGrad.addColorStop(0, `rgba(250, 204, 21, ${0.34 * aura})`);
+    sunGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 60, w, 280);
 
-    ctx.fillStyle = '#29170b';
-    [90, 250, 540, 700].forEach((px) => ctx.fillRect(px, 140, 34, GROUND_Y - 140));
+    // Pilares y ruinas del santuario
+    [70, 185, 620, 735].forEach((px, idx) => {
+      const ph = idx % 2 === 0 ? 185 : 140;
+      ctx.fillStyle = '#241108';
+      ctx.fillRect(px, GROUND_Y - ph, 38, ph);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+      ctx.fillRect(px + 17, GROUND_Y - ph + 16, 4, ph - 28);
+    });
 
-    ctx.fillStyle = '#3b200e';
+    ctx.fillStyle = '#2a1308';
     ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
-    ctx.fillStyle = '#eab308';
+    ctx.fillStyle = '#facc15';
     ctx.fillRect(0, GROUND_Y, w, 3);
     return;
   }
 
   if (stageId === 'abyss') {
-    const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    grad.addColorStop(0, '#120707');
-    grad.addColorStop(0.65, '#360d0d');
-    grad.addColorStop(1, '#5c1414');
-    ctx.fillStyle = grad;
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, '#0b0509');
+    sky.addColorStop(0.55, '#2b0b14');
+    sky.addColorStop(1, '#58111a');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, GROUND_Y);
 
-    ctx.strokeStyle = 'rgba(249, 115, 22, 0.22)';
-    ctx.lineWidth = 4;
+    // Grietas energéticas en el fondo
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.35)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(0, 90);
-    ctx.lineTo(w, 160);
-    ctx.moveTo(w, 80);
-    ctx.lineTo(0, 155);
+    ctx.moveTo(120, 110);
+    ctx.lineTo(240, 215);
+    ctx.lineTo(195, 290);
+    ctx.moveTo(730, 105);
+    ctx.lineTo(610, 205);
+    ctx.lineTo(655, 285);
     ctx.stroke();
 
-    ctx.fillStyle = '#1f0909';
+    // Formaciones rocosas de fondo
+    ctx.fillStyle = '#18070b';
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(0, 250);
+    ctx.lineTo(110, 210);
+    ctx.lineTo(210, GROUND_Y);
+    ctx.lineTo(640, GROUND_Y);
+    ctx.lineTo(745, 205);
+    ctx.lineTo(w, 245);
+    ctx.lineTo(w, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#1f080c';
     ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
-    ctx.fillStyle = '#f97316';
+    ctx.fillStyle = '#fb923c';
     ctx.fillRect(0, GROUND_Y, w, 3);
     return;
   }
 
-  const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  grad.addColorStop(0, '#0b1220');
-  grad.addColorStop(0.7, '#132238');
-  grad.addColorStop(1, '#1b3352');
-  ctx.fillStyle = grad;
+  // Escenario 'core': Santuario Energético Cian & Acero
+  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  sky.addColorStop(0, '#07101f');
+  sky.addColorStop(0.6, '#0d223b');
+  sky.addColorStop(1, '#143659');
+  ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, GROUND_Y);
 
-  ctx.strokeStyle = 'rgba(0, 242, 254, 0.14)';
-  ctx.lineWidth = 2;
+  // Anillo de energía central
+  const ringPulse = 1 + 0.04 * Math.sin(stageTick * 0.07);
+  ctx.strokeStyle = 'rgba(0, 242, 254, 0.32)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(w / 2, 210, 110, 0, Math.PI * 2);
+  ctx.arc(w * 0.5, 235, 78 * ringPulse, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = '#161b22';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, GROUND_Y - 26, 130, 16, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Estructuras laterales
+  [45, 145, 665, 765].forEach((bx, i) => {
+    const bh = i % 2 === 0 ? 170 : 125;
+    ctx.fillStyle = '#091526';
+    ctx.fillRect(bx, GROUND_Y - bh, 44, bh);
+    ctx.fillStyle = 'rgba(0, 242, 254, 0.35)';
+    ctx.fillRect(bx + 10, GROUND_Y - bh + 18, 4, bh - 30);
+  });
+
+  // Piso de combate
+  ctx.fillStyle = '#0e1726';
   ctx.fillRect(0, GROUND_Y, w, h - GROUND_Y);
   ctx.fillStyle = '#00f2fe';
   ctx.fillRect(0, GROUND_Y, w, 3);
@@ -1207,7 +1302,7 @@ function createOnlineRoom() {
   onlineRoomRef.set({
     status: 'waiting',
     stage: selectedStage,
-    host: { name: getDisplayNickname(), char: selectedP1Char, ready: false, x: 180, y: 300, hp: 100, energy: 0, facing: 1, attacking: false, blocking: false },
+    host: { name: getDisplayNickname(), char: selectedP1Char, ready: false, x: 180, y: 300, hp: 210, energy: 0, facing: 1, attacking: false, blocking: false },
     guest: null
   });
 
@@ -1252,7 +1347,7 @@ function joinOnlineRoom() {
     selectedStage = data.stage || 'core';
     onlineRoomRef.update({
       status: 'playing',
-      guest: { name: getDisplayNickname(), char: selectedP1Char, ready: false, x: 620, y: 300, hp: 100, energy: 0, facing: -1, attacking: false, blocking: false }
+      guest: { name: getDisplayNickname(), char: selectedP1Char, ready: false, x: 620, y: 300, hp: 210, energy: 0, facing: -1, attacking: false, blocking: false }
     });
     document.getElementById('online-modal').classList.add('hidden');
     openSelectScreen('online');
@@ -1642,8 +1737,8 @@ class Fighter {
     const scaled = Math.max(1, Math.round(amount * this.profile.defenseMult));
 
     if (this.isBlocking && !isSuperOrMega) {
-      this.hp = Math.max(0, this.hp - Math.ceil(scaled * 0.2));
-      this.gainEnergy(7);
+      this.hp = Math.max(0, this.hp - Math.ceil(scaled * 0.16));
+      this.gainEnergy(8);
       this.vx = knockbackDir * 4.5;
       playSfx('block');
       if (navigator.vibrate) navigator.vibrate(15);
@@ -1651,10 +1746,10 @@ class Fighter {
     }
 
     this.hp = Math.max(0, this.hp - scaled);
-    this.gainEnergy(Math.ceil(scaled * 0.95));
-    this.hitstun = isSuperOrMega ? 22 : 14;
-    this.vx = knockbackDir * (isSuperOrMega ? 14 : 8);
-    this.vy = isSuperOrMega ? -7 : -4;
+    this.gainEnergy(Math.ceil(scaled * 0.85));
+    this.hitstun = isSuperOrMega ? 20 : 12;
+    this.vx = knockbackDir * (isSuperOrMega ? 13 : 7.5);
+    this.vy = isSuperOrMega ? -6.5 : -3.5;
     if (navigator.vibrate) navigator.vibrate(isSuperOrMega ? 80 : 40);
   }
 
@@ -1759,12 +1854,12 @@ class Fighter {
 
 let p1, p2;
 
-// --- CONTROLES TÁCTILES (8 DIRECCIONES + GOLPES BASE) Y TECLADO ---
+// --- CONTROLES TÁCTILES (8 DIRECCIONES + CLUSTER DE ATAQUES) Y TECLADO ---
 function bindTouch(id, onStart, onEnd) {
   const btn = document.getElementById(id);
-  btn.addEventListener('touchstart', (e) => { e.preventDefault(); btn.classList.add('active'); onStart(); });
+  btn.addEventListener('touchstart', (e) => { e.preventDefault(); requestAutoFullscreen(); btn.classList.add('active'); onStart(); });
   btn.addEventListener('touchend', (e) => { e.preventDefault(); btn.classList.remove('active'); if (onEnd) onEnd(); });
-  btn.addEventListener('mousedown', () => { btn.classList.add('active'); onStart(); });
+  btn.addEventListener('mousedown', () => { requestAutoFullscreen(); btn.classList.add('active'); onStart(); });
   btn.addEventListener('mouseup', () => { btn.classList.remove('active'); if (onEnd) onEnd(); });
 }
 
@@ -1840,24 +1935,24 @@ function updateAI() {
   if (gameMode === 'training') {
     p2.isBlocking = dummyBehavior === 'block';
     if (dummyBehavior === 'jump' && p2.isGrounded) p2.jump();
-    if (p2.hp < 30) p2.hp = p2.maxHp;
+    if (p2.hp < 50) p2.hp = p2.maxHp;
     return;
   }
 
   const dist = Math.abs(p1.x - p2.x);
   if (p2.hitstun > 0) return;
 
-  if (p2.energy >= MEGA_MIN_ENERGY && dist < 170 && Math.random() < 0.07) {
+  if (p2.energy >= MEGA_MIN_ENERGY && dist < 170 && Math.random() < 0.06) {
     p2.attack('mega');
     return;
   }
 
-  if (p2.energy >= 40 && dist < 140 && Math.random() < 0.05) {
+  if (p2.energy >= 40 && dist < 140 && Math.random() < 0.045) {
     p2.attack('sp2');
     return;
   }
 
-  if (p2.energy >= 25 && dist > 120 && Math.random() < 0.05) {
+  if (p2.energy >= 25 && dist > 120 && Math.random() < 0.045) {
     p2.attack('sp1');
     return;
   }
@@ -1873,7 +1968,7 @@ function updateAI() {
     p2.dash();
   } else if (dist > 85) {
     p2.vx = p1.x > p2.x ? p2.profile.moveSpeed * 0.78 : -p2.profile.moveSpeed * 0.78;
-  } else if (Math.random() < 0.07) {
+  } else if (Math.random() < 0.065) {
     const roll = Math.random();
     if (roll < 0.45) p2.attack('light');
     else if (roll < 0.78) p2.attack('kick');
@@ -1906,25 +2001,13 @@ function checkCombatCollisions() {
 
         if (!defender.isDashing || isMegaOrSp) {
           attacker.registerComboHit();
-          if (attacker.attackBox.type === 'light') attacker.gainEnergy(14);
-          else if (attacker.attackBox.type === 'kick') attacker.gainEnergy(17);
-          else if (attacker.attackBox.type === 'heavy') attacker.gainEnergy(22);
+          if (attacker.attackBox.type === 'light') attacker.gainEnergy(12);
+          else if (attacker.attackBox.type === 'kick') attacker.gainEnergy(15);
+          else if (attacker.attackBox.type === 'heavy') attacker.gainEnergy(19);
         }
       }
     }
   });
-}
-
-// --- PANTALLA COMPLETA ---
-function toggleFullscreen() {
-  const elem = document.documentElement;
-  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-    if (elem.requestFullscreen) elem.requestFullscreen().catch(() => {});
-    else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
-  } else {
-    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
-    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-  }
 }
 
 // --- GESTIÓN DE RONDAS (MEJOR DE 3) ---
@@ -2032,6 +2115,7 @@ function handleRoundEnd() {
 // --- FLUJO DEL JUEGO ---
 function startGame(mode) {
   ensureAudio();
+  requestAutoFullscreen();
   gameMode = mode;
   p1RoundWins = 0;
   p2RoundWins = 0;

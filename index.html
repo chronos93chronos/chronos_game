@@ -241,7 +241,6 @@
 
     <div id="top-controls">
       <button onclick="toggleSound()" id="btn-sound">🔊 Audio: ON</button>
-      <button onclick="toggleFullscreen()" id="btn-fullscreen">⛶ Fullscreen</button>
       <button onclick="toggleHitboxes()" id="btn-hitbox">👁️ Hitboxes: ON</button>
       <button onclick="returnToMenu()">✖ Salir</button>
     </div>
@@ -255,26 +254,26 @@
 
     <canvas id="gameCanvas" width="854" height="480"></canvas>
 
-    <!-- Controles Táctiles Estéticos de 8 Direcciones + Golpes Base -->
+    <!-- Controles Táctiles Transparentes y Estilizados (8 Direcciones + Cluster de Ataques) -->
     <div id="touch-controls">
       <div class="dpad-8way">
         <button id="dir-nw" class="dir-btn" title="Arriba-Izquierda">↖</button>
         <button id="dir-n" class="dir-btn" title="Arriba">▲</button>
         <button id="dir-ne" class="dir-btn" title="Arriba-Derecha">↗</button>
         <button id="dir-w" class="dir-btn" title="Izquierda">◀</button>
-        <div class="dpad-center">8-DIR</div>
+        <div class="dpad-center">8D</div>
         <button id="dir-e" class="dir-btn" title="Derecha">▶</button>
         <button id="dir-sw" class="dir-btn" title="Abajo-Izquierda">↙</button>
         <button id="dir-s" class="dir-btn" title="Abajo / Agacharse">▼</button>
         <button id="dir-se" class="dir-btn" title="Abajo-Derecha">↘</button>
       </div>
 
-      <div class="actions-clean">
-        <button id="btn-dash" class="pad-pill dash-pill" title="Dash"><span>⚡</span><small>DASH</small></button>
-        <button id="btn-block" class="pad-pill block-pill" title="Bloquear"><span>🛡️</span><small>GUARD</small></button>
-        <button id="btn-light" class="pad-pill light-pill" title="Golpe Rápido"><span>👊</span><small>PUÑO</small></button>
-        <button id="btn-kick" class="pad-pill kick-pill" title="Patada"><span>🦶</span><small>PATADA</small></button>
-        <button id="btn-heavy" class="pad-pill heavy-pill" title="Golpe Fuerte"><span>💥</span><small>FUERTE</small></button>
+      <div class="attack-cluster">
+        <button id="btn-dash" class="pad-ring dash-ring slot-top-left" title="Dash"><span>⚡</span><small>DASH</small></button>
+        <button id="btn-light" class="pad-ring light-ring slot-top-right" title="Puño"><span>👊</span><small>PUÑO</small></button>
+        <button id="btn-block" class="pad-ring block-ring slot-mid-left" title="Bloquear"><span>🛡️</span><small>GUARD</small></button>
+        <button id="btn-kick" class="pad-ring kick-ring slot-mid-right" title="Patada"><span>🦶</span><small>PATADA</small></button>
+        <button id="btn-heavy" class="pad-ring heavy-ring slot-bottom" title="Golpe Fuerte"><span>💥</span><small>FUERTE</small></button>
       </div>
     </div>
 
