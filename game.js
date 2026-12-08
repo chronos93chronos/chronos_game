@@ -38,28 +38,52 @@ const GROUND_Y = 410;
 const MEGA_MIN_ENERGY = 70;
 const FRAME_MS = 1000 / 60;
 
-// --- FULLSCREEN AUTOMÁTICO EN BATALLA ---
+// --- ORIENTACIÓN EXCLUSIVA HORIZONTAL Y FULLSCREEN NO BLOQUEANTE ---
+function isPortraitViewport() {
+  return window.innerHeight > window.innerWidth && window.innerWidth <= 1024;
+}
+
+function lockLandscapeOrientation() {
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      const p = screen.orientation.lock('landscape');
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+  } catch (_) {}
+}
+
 function enterBattleFullscreen() {
+  lockLandscapeOrientation();
   try {
     const target = document.documentElement;
-    if (target && !document.fullscreenElement && target.requestFullscreen) {
-      const req = target.requestFullscreen();
+    if (target && !document.fullscreenElement && typeof target.requestFullscreen === 'function') {
+      const req = target.requestFullscreen({ navigationUI: 'hide' });
       if (req && typeof req.catch === 'function') req.catch(() => {});
-    }
-    if (screen.orientation && screen.orientation.lock) {
-      screen.orientation.lock('landscape').catch(() => {});
     }
   } catch (_) {}
 }
 
 function exitBattleFullscreen() {
   try {
-    if (document.fullscreenElement && document.exitFullscreen) {
+    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
       const ext = document.exitFullscreen();
       if (ext && typeof ext.catch === 'function') ext.catch(() => {});
     }
   } catch (_) {}
 }
+
+function syncOrientationLockState() {
+  if (isPortraitViewport()) {
+    clearAllDirections();
+    if (p1) p1.isBlocking = false;
+  }
+}
+
+window.addEventListener('orientationchange', () => {
+  lockLandscapeOrientation();
+  syncOrientationLockState();
+  resizeMenuBgCanvas();
+});
 
 // --- CALIDAD GRÁFICA (BAJA / MEDIA / ALTA) ---
 const GRAPHICS_PRESETS = {
@@ -259,7 +283,10 @@ function startMenuBgLoop() {
   menuBgAnimId = requestAnimationFrame(tickMenuBg);
 }
 
-window.addEventListener('resize', resizeMenuBgCanvas);
+window.addEventListener('resize', () => {
+  syncOrientationLockState();
+  resizeMenuBgCanvas();
+});
 startMenuBgLoop();
 
 // --- AUDIO ---
@@ -1007,6 +1034,7 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
 // --- SELECCIÓN ---
 function openSelectScreen(mode) {
   ensureAudio();
+  lockLandscapeOrientation();
   pendingMode = mode;
   document.getElementById('menu-screen').classList.add('hidden');
   document.getElementById('select-screen').classList.remove('hidden');
@@ -1053,6 +1081,7 @@ function renderRoster() {
   grid.innerHTML = '';
   Object.values(CHARACTERS).forEach((char) => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = `char-card ${selectedP1Char === char.id ? 'active' : ''}`;
     btn.onclick = () => {
       selectedP1Char = char.id;
@@ -1091,6 +1120,7 @@ function renderStages() {
   stageGrid.innerHTML = '';
   STAGES.forEach((st) => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = `stage-btn ${selectedStage === st.id ? 'active' : ''}`;
     btn.textContent = `${st.tag} ${st.name}`;
     btn.onclick = () => {
@@ -1168,17 +1198,22 @@ function stopPreviewLoop() {
 
 function confirmSelection() {
   stopPreviewLoop();
-  document.getElementById('select-screen').classList.add('hidden');
+  const selectEl = document.getElementById('select-screen');
+  if (selectEl) selectEl.classList.add('hidden');
+
   if (pendingMode === 'online' && onlineRoomRef) {
     const myKey = onlineRole === 'host' ? 'host' : 'guest';
     onlineRoomRef.child(myKey).update({ char: selectedP1Char, ready: true });
     if (onlineRole === 'host') onlineRoomRef.update({ stage: selectedStage });
     showBanner('ESPERANDO RIVAL...', 2000);
-    document.getElementById('game-container').classList.remove('hidden');
-    enterBattleFullscreen();
+    const gameEl = document.getElementById('game-container');
+    if (gameEl) gameEl.classList.remove('hidden');
+    setTimeout(() => enterBattleFullscreen(), 60);
     return;
   }
+
   startGame(pendingMode);
+  setTimeout(() => enterBattleFullscreen(), 60);
 }
 
 // --- ESCENARIOS ---
@@ -1425,7 +1460,7 @@ function setDirectionFlags(dirCode, active) {
   dirState.left = false;
   dirState.right = false;
 
-  if (!active || !dirCode) return;
+  if (!active || !dirCode || isPortraitViewport()) return;
   if (dirCode.includes('n')) dirState.up = true;
   if (dirCode.includes('s')) dirState.down = true;
   if (dirCode.includes('w')) dirState.left = true;
@@ -1443,7 +1478,7 @@ function endsWithPattern(pattern) {
 }
 
 function resolveDirectionalSpecialOrAttack(baseAttackType) {
-  if (!p1 || !gameRunning || !roundActive) return;
+  if (!p1 || !gameRunning || !roundActive || isPortraitViewport()) return;
 
   const forwardToken = p1.facing === 1 ? 'right' : 'left';
   const backToken = p1.facing === 1 ? 'left' : 'right';
@@ -1557,7 +1592,7 @@ class Fighter {
   }
 
   dash() {
-    if (!gameRunning || !roundActive || this.dashCooldown > 0 || this.hitstun > 0 || this.isBlocking) return;
+    if (!gameRunning || !roundActive || isPortraitViewport() || this.dashCooldown > 0 || this.hitstun > 0 || this.isBlocking) return;
     this.isDashing = true;
     this.dashTimer = 9;
     this.dashCooldown = 36;
@@ -1579,7 +1614,7 @@ class Fighter {
   }
 
   attack(type, forceRemote = false) {
-    if ((!gameRunning || !roundActive) && !forceRemote) return;
+    if ((!gameRunning || !roundActive || (!forceRemote && isPortraitViewport())) && !forceRemote) return;
     if (!forceRemote && (this.attackCooldown > 0 || this.hitstun > 0 || this.isBlocking)) {
       if (this.attackCooldown > 0 && this.attackCooldown <= 8) {
         bufferedAttack = type;
@@ -1677,7 +1712,7 @@ class Fighter {
   }
 
   jump() {
-    if (!gameRunning || !roundActive) return;
+    if (!gameRunning || !roundActive || isPortraitViewport()) return;
     if (this.isGrounded && this.hitstun <= 0 && !this.isBlocking) {
       this.vy = -15.5;
       this.isGrounded = false;
@@ -1823,6 +1858,7 @@ function bindTouch(id, onStart, onEnd) {
   let activePointerId = null;
 
   const handlePress = (e) => {
+    if (isPortraitViewport()) return;
     if (e.cancelable) e.preventDefault();
     if (activePointerId !== null && e.pointerId !== undefined && activePointerId !== e.pointerId) return;
     activePointerId = e.pointerId !== undefined ? e.pointerId : 'touch';
@@ -1873,7 +1909,7 @@ bindTouch('btn-dash', () => p1 && p1.dash());
 bindTouch('btn-light', () => resolveDirectionalSpecialOrAttack('light'));
 bindTouch('btn-kick', () => resolveDirectionalSpecialOrAttack('kick'));
 bindTouch('btn-heavy', () => resolveDirectionalSpecialOrAttack('heavy'));
-bindTouch('btn-block', () => { if (p1) p1.isBlocking = true; }, () => { if (p1) p1.isBlocking = false; });
+bindTouch('btn-block', () => { if (p1 && !isPortraitViewport()) p1.isBlocking = true; }, () => { if (p1) p1.isBlocking = false; });
 
 window.addEventListener('blur', clearAllDirections);
 document.addEventListener('visibilitychange', () => {
@@ -1881,7 +1917,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (!p1 || !gameRunning) return;
+  if (!p1 || !gameRunning || isPortraitViewport()) return;
   const k = e.key.toLowerCase();
   if (k === 'a' || e.key === 'ArrowLeft') { dirState.left = true; recordDirToken('left'); }
   if (k === 'd' || e.key === 'ArrowRight') { dirState.right = true; recordDirToken('right'); }
@@ -2104,7 +2140,6 @@ function startGame(mode) {
   document.getElementById('select-screen')?.classList.add('hidden');
   document.getElementById('result-screen')?.classList.add('hidden');
   document.getElementById('game-container')?.classList.remove('hidden');
-  enterBattleFullscreen();
 
   document.getElementById('training-controls')?.classList.toggle('hidden', mode !== 'training');
   const p2Profile = CHARACTERS[selectedP2Char] || CHARACTERS.chronos;
@@ -2126,7 +2161,7 @@ function startGame(mode) {
 
   clearInterval(timerInterval);
   timerInterval = setInterval(() => {
-    if (!gameRunning || !roundActive || gameMode === 'training') return;
+    if (!gameRunning || !roundActive || gameMode === 'training' || isPortraitViewport()) return;
     timer--;
     const timerEl = document.getElementById('timer');
     if (timerEl) timerEl.textContent = timer;
@@ -2280,7 +2315,8 @@ function loop(now = performance.now()) {
       if (dirHistoryDecay === 0) dirHistory = [];
     }
 
-    if (p1 && roundActive && !matchEndedVisual && p1.hitstun <= 0 && !p1.isBlocking && !p1.isDashing) {
+    const allowPlayerControl = roundActive && !matchEndedVisual && !isPortraitViewport();
+    if (p1 && allowPlayerControl && p1.hitstun <= 0 && !p1.isBlocking && !p1.isDashing) {
       p1.isCrouching = p1.isGrounded && dirState.down;
       if (!p1.isCrouching) {
         if (dirState.left) p1.vx = -p1.profile.moveSpeed;

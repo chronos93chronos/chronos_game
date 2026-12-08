@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>CHRONOS ARENA — Arcade Fighting</title>
-  <link rel="stylesheet" href="style.css?v=1.2.1" />
+  <link rel="stylesheet" href="style.css?v=1.2.3" />
 </head>
 <body>
   <!-- MENÚ PRINCIPAL ARCADE -->
@@ -20,11 +20,11 @@
         </div>
 
         <div class="topbar-actions">
-          <button id="btn-login" class="mini-btn cyan" onclick="loginWithGoogle()">Google</button>
-          <button id="btn-logout" class="mini-btn ghost hidden" onclick="logoutGoogle()">Salir</button>
-          <button class="mini-btn" onclick="openProfileModal()">Perfil</button>
-          <button class="mini-btn" onclick="openLeaderboard()">Ranking</button>
-          <button id="btn-sound" class="mini-btn" onclick="toggleSound()">🔊 Audio: ON</button>
+          <button type="button" id="btn-login" class="mini-btn cyan" onclick="loginWithGoogle()">Google</button>
+          <button type="button" id="btn-logout" class="mini-btn ghost hidden" onclick="logoutGoogle()">Salir</button>
+          <button type="button" class="mini-btn" onclick="openProfileModal()">Perfil</button>
+          <button type="button" class="mini-btn" onclick="openLeaderboard()">Ranking</button>
+          <button type="button" id="btn-sound" class="mini-btn" onclick="toggleSound()">🔊 Audio: ON</button>
         </div>
       </header>
 
@@ -36,25 +36,25 @@
         </div>
 
         <nav class="arcade-modes" aria-label="Modos de juego">
-          <button class="arcade-mode-btn primary" onclick="openSelectScreen('cpu')">
+          <button type="button" class="arcade-mode-btn primary" onclick="openSelectScreen('cpu')">
             <span class="mode-tag">01</span>
             <span class="mode-title">VS CPU</span>
             <span class="mode-desc">Combate estándar al mejor de 3 rondas</span>
           </button>
 
-          <button class="arcade-mode-btn ranked" onclick="openSelectScreen('ranked')">
+          <button type="button" class="arcade-mode-btn ranked" onclick="openSelectScreen('ranked')">
             <span class="mode-tag">02</span>
             <span class="mode-title">RANKING ELO</span>
             <span class="mode-desc">Sube de división y guarda tu racha</span>
           </button>
 
-          <button class="arcade-mode-btn online" onclick="openOnlineModal()">
+          <button type="button" class="arcade-mode-btn online" onclick="openOnlineModal()">
             <span class="mode-tag">03</span>
             <span class="mode-title">1 VS 1 ONLINE</span>
             <span class="mode-desc">Crea o únete a una sala por código</span>
           </button>
 
-          <button class="arcade-mode-btn training" onclick="openSelectScreen('training')">
+          <button type="button" class="arcade-mode-btn training" onclick="openSelectScreen('training')">
             <span class="mode-tag">04</span>
             <span class="mode-title">ENTRENAMIENTO</span>
             <span class="mode-desc">Practica combos, especiales y hitboxes</span>
@@ -65,11 +65,11 @@
       <footer class="arcade-bottombar">
         <div class="gfx-selector">
           <span class="gfx-label">CALIDAD:</span>
-          <button id="gfx-low" class="gfx-btn" onclick="setGraphicsQuality('low')">Baja</button>
-          <button id="gfx-medium" class="gfx-btn" onclick="setGraphicsQuality('medium')">Media</button>
-          <button id="gfx-high" class="gfx-btn" onclick="setGraphicsQuality('high')">Alta</button>
+          <button type="button" id="gfx-low" class="gfx-btn" onclick="setGraphicsQuality('low')">Baja</button>
+          <button type="button" id="gfx-medium" class="gfx-btn" onclick="setGraphicsQuality('medium')">Media</button>
+          <button type="button" id="gfx-high" class="gfx-btn" onclick="setGraphicsQuality('high')">Alta</button>
         </div>
-        <div class="arcade-credit">CHRONOS V1.2 • ARCADE EDITION</div>
+        <div class="arcade-credit">CHRONOS V1.2 • SOLO HORIZONTAL</div>
       </footer>
     </div>
   </section>
@@ -133,8 +133,8 @@
     </div>
 
     <div class="select-action-bar">
-      <button class="arcade-cmd-btn cancel" onclick="cancelSelection()">○ CANCELAR / MENÚ</button>
-      <button class="arcade-cmd-btn confirm" onclick="confirmSelection()">✕ ACEPTAR Y PELEAR</button>
+      <button type="button" class="arcade-cmd-btn cancel" onclick="cancelSelection()">○ CANCELAR / MENÚ</button>
+      <button type="button" class="arcade-cmd-btn confirm" onclick="confirmSelection()">✕ ACEPTAR Y PELEAR</button>
     </div>
   </section>
 
@@ -157,7 +157,7 @@
 
         <div id="timer-box">
           <div id="timer">60</div>
-          <button id="btn-exit-match" onclick="returnToMenu()">Salir</button>
+          <button type="button" id="btn-exit-match" onclick="returnToMenu()">Salir</button>
         </div>
 
         <div class="hud-side right">
@@ -172,11 +172,11 @@
       </div>
 
       <div id="training-controls" class="hidden">
-        <button onclick="setDummyMode('idle')">Dummy: Quieto</button>
-        <button onclick="setDummyMode('block')">Dummy: Bloquear</button>
-        <button onclick="setDummyMode('jump')">Dummy: Saltar</button>
-        <button onclick="fillTrainingEnergy()">100% Energía</button>
-        <button id="btn-hitbox" onclick="toggleHitboxes()">👁️ Hitboxes: ON</button>
+        <button type="button" onclick="setDummyMode('idle')">Dummy: Quieto</button>
+        <button type="button" onclick="setDummyMode('block')">Dummy: Bloquear</button>
+        <button type="button" onclick="setDummyMode('jump')">Dummy: Saltar</button>
+        <button type="button" onclick="fillTrainingEnergy()">100% Energía</button>
+        <button type="button" id="btn-hitbox" onclick="toggleHitboxes()">👁️ Hitboxes: ON</button>
       </div>
 
       <div id="round-banner" class="hidden"></div>
@@ -184,23 +184,23 @@
 
       <div id="controls">
         <div id="dpad-8">
-          <button id="dir-nw" class="dir-btn">↖</button>
-          <button id="dir-n" class="dir-btn">↑</button>
-          <button id="dir-ne" class="dir-btn">↗</button>
-          <button id="dir-w" class="dir-btn">←</button>
+          <button type="button" id="dir-nw" class="dir-btn">↖</button>
+          <button type="button" id="dir-n" class="dir-btn">↑</button>
+          <button type="button" id="dir-ne" class="dir-btn">↗</button>
+          <button type="button" id="dir-w" class="dir-btn">←</button>
           <div class="dpad-center">●</div>
-          <button id="dir-e" class="dir-btn">→</button>
-          <button id="dir-sw" class="dir-btn">↙</button>
-          <button id="dir-s" class="dir-btn">↓</button>
-          <button id="dir-se" class="dir-btn">↘</button>
+          <button type="button" id="dir-e" class="dir-btn">→</button>
+          <button type="button" id="dir-sw" class="dir-btn">↙</button>
+          <button type="button" id="dir-s" class="dir-btn">↓</button>
+          <button type="button" id="dir-se" class="dir-btn">↘</button>
         </div>
 
         <div id="action-buttons">
-          <button id="btn-dash" class="action-btn">DASH</button>
-          <button id="btn-block" class="action-btn">GUARDIA</button>
-          <button id="btn-light" class="action-btn">PUÑO</button>
-          <button id="btn-kick" class="action-btn">PATADA</button>
-          <button id="btn-heavy" class="action-btn">FUERTE</button>
+          <button type="button" id="btn-dash" class="action-btn">DASH</button>
+          <button type="button" id="btn-block" class="action-btn">GUARDIA</button>
+          <button type="button" id="btn-light" class="action-btn">PUÑO</button>
+          <button type="button" id="btn-kick" class="action-btn">PATADA</button>
+          <button type="button" id="btn-heavy" class="action-btn">FUERTE</button>
         </div>
       </div>
     </div>
@@ -213,7 +213,7 @@
       <p id="result-winner"></p>
       <p id="result-elo"></p>
       <div class="modal-actions">
-        <button class="mini-btn cyan" onclick="returnToMenu()">Volver al Menú</button>
+        <button type="button" class="mini-btn cyan" onclick="returnToMenu()">Volver al Menú</button>
       </div>
     </div>
   </section>
@@ -227,7 +227,7 @@
       <p id="profile-created-date" class="muted"></p>
       <div class="nick-row">
         <input id="nickname-input" type="text" maxlength="16" placeholder="Tu nickname (3-16 car.)" />
-        <button class="mini-btn cyan" onclick="saveNickname()">Guardar</button>
+        <button type="button" class="mini-btn cyan" onclick="saveNickname()">Guardar</button>
       </div>
       <div id="nickname-status" class="status-msg"></div>
       <div class="stats-grid">
@@ -240,7 +240,7 @@
         <div><span>Mejor Racha</span><strong id="pstat-best-streak">0</strong></div>
       </div>
       <div class="modal-actions">
-        <button class="mini-btn" onclick="closeProfileModal()">Cerrar</button>
+        <button type="button" class="mini-btn" onclick="closeProfileModal()">Cerrar</button>
       </div>
     </div>
   </section>
@@ -251,7 +251,7 @@
       <h3>CLASIFICACIÓN ELO</h3>
       <div id="leaderboard-list" class="leaderboard-list"></div>
       <div class="modal-actions">
-        <button class="mini-btn" onclick="closeLeaderboard()">Cerrar</button>
+        <button type="button" class="mini-btn" onclick="closeLeaderboard()">Cerrar</button>
       </div>
     </div>
   </section>
@@ -261,7 +261,7 @@
     <div class="modal-card">
       <h3>1 VS 1 ONLINE</h3>
       <div class="modal-actions">
-        <button class="mini-btn cyan" onclick="createOnlineRoom()">Crear Sala</button>
+        <button type="button" class="mini-btn cyan" onclick="createOnlineRoom()">Crear Sala</button>
       </div>
       <div id="room-created-info" class="room-box hidden">
         <span>Código de sala:</span>
@@ -269,18 +269,25 @@
       </div>
       <div class="nick-row">
         <input id="join-code-input" type="text" maxlength="4" placeholder="CÓDIGO (4 LETRAS)" />
-        <button class="mini-btn cyan" onclick="joinOnlineRoom()">Unirse</button>
+        <button type="button" class="mini-btn cyan" onclick="joinOnlineRoom()">Unirse</button>
       </div>
       <div class="modal-actions">
-        <button class="mini-btn ghost" onclick="closeOnlineModal()">Cancelar</button>
+        <button type="button" class="mini-btn ghost" onclick="closeOnlineModal()">Cancelar</button>
       </div>
     </div>
   </section>
+
+  <!-- BLOQUEO ESTRICTO DE MODO VERTICAL (SOLO HORIZONTAL) -->
+  <div id="portrait-lock-banner" aria-live="polite">
+    <div class="portrait-lock-icon">↻</div>
+    <strong>MODO HORIZONTAL OBLIGATORIO</strong>
+    <p>Gira tu teléfono en horizontal (landscape) para jugar o navegar por el menú.</p>
+  </div>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="game.js?v=1.2.1"></script>
+  <script src="game.js?v=1.2.3"></script>
 </body>
 </html>
