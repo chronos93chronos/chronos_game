@@ -137,47 +137,28 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 16px;
   margin: auto 0;
 }
 
-.arcade-title-block {
-  text-align: center;
+#title-sprite-anim {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-height: 34vh;
+  pointer-events: none;
 }
 
-.arcade-kicker {
-  display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  color: #00f2fe;
-  background: rgba(0, 242, 254, 0.12);
-  border: 1px solid rgba(0, 242, 254, 0.35);
-  padding: 4px 12px;
-  border-radius: 999px;
-  margin-bottom: 8px;
-}
-
-.arcade-logo {
-  font-size: clamp(2.1rem, 6vw, 4.2rem);
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: 0.05em;
-  line-height: 1;
-  text-transform: uppercase;
-  text-shadow: 0 4px 0 #0ea5e9;
-}
-
-.arcade-logo span {
-  color: #00f2fe;
-}
-
-.arcade-tagline {
-  margin-top: 8px;
-  font-size: 0.85rem;
-  letter-spacing: 0.12em;
-  color: #facc15;
-  font-weight: 700;
+#title-sprite-img {
+  max-width: min(74vw, 520px);
+  max-height: 32vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+  display: block;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
 }
 
 .arcade-modes {
@@ -957,6 +938,11 @@ html, body {
 @media (max-width: 540px) {
   .arcade-modes {
     grid-template-columns: 1fr;
+  }
+
+  #title-sprite-img {
+    max-width: 86vw;
+    max-height: 26vh;
   }
 
   #dpad-8 {

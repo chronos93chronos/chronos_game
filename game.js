@@ -38,6 +38,63 @@ const GROUND_Y = 410;
 const MEGA_MIN_ENERGY = 70;
 const FRAME_MS = 1000 / 60;
 
+// --- ANIMACIÓN DE SPRITES DEL TÍTULO EN MENÚ ---
+const TITLE_SPRITES = [
+  "imagenes/titulo/sprite_0002.png",
+  "imagenes/titulo/sprite_0003.png",
+  "imagenes/titulo/sprite_0004.png",
+  "imagenes/titulo/sprite_0005.png",
+  "imagenes/titulo/sprite_0006.png",
+  "imagenes/titulo/sprite_0007.png",
+  "imagenes/titulo/sprite_0008.png",
+  "imagenes/titulo/sprite_0009.png",
+  "imagenes/titulo/sprite_0010.png",
+  "imagenes/titulo/sprite_0011.png",
+  "imagenes/titulo/sprite_0011_2.png",
+  "imagenes/titulo/sprite_0012.png",
+  "imagenes/titulo/sprite_0013.png"
+];
+
+let titleAnimTimer = null;
+let titleFrameIndex = 0;
+
+function preloadTitleSprites() {
+  TITLE_SPRITES.forEach((src) => {
+    const img = new Image();
+    img.src = src;
+  });
+}
+
+function stopTitleAnimation() {
+  if (titleAnimTimer !== null) {
+    clearInterval(titleAnimTimer);
+    titleAnimTimer = null;
+  }
+}
+
+function startTitleAnimation(fps = 12) {
+  stopTitleAnimation();
+  const menuEl = document.getElementById('menu-screen');
+  if (!menuEl || menuEl.classList.contains('hidden')) return;
+
+  const imgEl = document.getElementById('title-sprite-img');
+  if (!imgEl || TITLE_SPRITES.length === 0) return;
+
+  titleFrameIndex = 0;
+  imgEl.src = TITLE_SPRITES[titleFrameIndex];
+
+  const intervalMs = Math.max(40, Math.round(1000 / fps));
+  titleAnimTimer = setInterval(() => {
+    const activeMenu = document.getElementById('menu-screen');
+    if (gameRunning || !activeMenu || activeMenu.classList.contains('hidden')) {
+      stopTitleAnimation();
+      return;
+    }
+    titleFrameIndex = (titleFrameIndex + 1) % TITLE_SPRITES.length;
+    imgEl.src = TITLE_SPRITES[titleFrameIndex];
+  }, intervalMs);
+}
+
 // --- ORIENTACIÓN EXCLUSIVA HORIZONTAL Y FULLSCREEN NO BLOQUEANTE ---
 function isPortraitViewport() {
   return window.innerHeight > window.innerWidth && window.innerWidth <= 1024;
@@ -267,6 +324,8 @@ function startMenuBgLoop() {
   updateGraphicsButtonsUI();
   applyCanvasRenderScale();
   resizeMenuBgCanvas();
+  preloadTitleSprites();
+  startTitleAnimation(12);
   lastMenuBgTime = performance.now();
 
   function tickMenuBg(now) {
@@ -1033,6 +1092,7 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
 
 // --- SELECCIÓN ---
 function openSelectScreen(mode) {
+  stopTitleAnimation();
   ensureAudio();
   lockLandscapeOrientation();
   pendingMode = mode;
@@ -1073,6 +1133,7 @@ function cancelSelection() {
     onlineRoomRef = null;
   }
   document.getElementById('menu-screen').classList.remove('hidden');
+  startTitleAnimation(12);
 }
 
 function renderRoster() {
@@ -2129,6 +2190,7 @@ function handleRoundEnd() {
 }
 
 function startGame(mode) {
+  stopTitleAnimation();
   ensureAudio();
   applyCanvasRenderScale();
   gameMode = mode;
@@ -2263,6 +2325,7 @@ function returnToMenu() {
   document.getElementById('select-screen')?.classList.add('hidden');
   document.getElementById('menu-screen')?.classList.remove('hidden');
   resizeMenuBgCanvas();
+  startTitleAnimation(12);
 }
 
 function syncHud() {

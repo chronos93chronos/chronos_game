@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>CHRONOS ARENA — Arcade Fighting</title>
-  <link rel="stylesheet" href="style.css?v=1.2.3" />
+  <link rel="stylesheet" href="style.css?v=1.3.1" />
 </head>
 <body>
   <!-- MENÚ PRINCIPAL ARCADE -->
@@ -29,10 +29,8 @@
       </header>
 
       <main class="arcade-hero">
-        <div class="arcade-title-block">
-          <span class="arcade-kicker">SYSTEM READY • 60 FPS ENGINE</span>
-          <h1 class="arcade-logo">CHRONOS <span>ARENA</span></h1>
-          <p class="arcade-tagline">INSERT COIN / ELIGE TU MODO DE COMBATE</p>
+        <div id="title-sprite-anim" aria-label="Animación del título">
+          <img id="title-sprite-img" src="imagenes/titulo/sprite_0002.png" alt="Título animado" />
         </div>
 
         <nav class="arcade-modes" aria-label="Modos de juego">
@@ -69,7 +67,7 @@
           <button type="button" id="gfx-medium" class="gfx-btn" onclick="setGraphicsQuality('medium')">Media</button>
           <button type="button" id="gfx-high" class="gfx-btn" onclick="setGraphicsQuality('high')">Alta</button>
         </div>
-        <div class="arcade-credit">CHRONOS V1.2 • SOLO HORIZONTAL</div>
+        <div class="arcade-credit">CHRONOS V1.3 • SOLO HORIZONTAL</div>
       </footer>
     </div>
   </section>
@@ -288,6 +286,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="game.js?v=1.2.3"></script>
+  <script src="game.js?v=1.3.1"></script>
 </body>
 </html>
