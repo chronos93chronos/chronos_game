@@ -38,6 +38,49 @@ const GROUND_Y = 410;
 const MEGA_MIN_ENERGY = 70;
 const FRAME_MS = 1000 / 60;
 
+// --- SPRITES DE LUCHADORES (ESTADO BASE / IDLE) ---
+// Los sprites de Chronos miran naturalmente a la izquierda (-1) y se invierten si facing === 1.
+const FIGHTER_SPRITE_PATHS = {
+  chronos: {
+    baseFacing: -1,
+    idle: [
+      'sprites/chronos/sprite_0195.png',
+      'sprites/chronos/sprite_0196.png',
+      'sprites/chronos/sprite_0197.png',
+      'sprites/chronos/sprite_0198.png',
+      'sprites/chronos/sprite_0199.png'
+    ]
+  }
+};
+
+const loadedFighterSprites = {};
+
+function preloadFighterSprites() {
+  Object.entries(FIGHTER_SPRITE_PATHS).forEach(([charKey, animMap]) => {
+    if (!loadedFighterSprites[charKey]) loadedFighterSprites[charKey] = {};
+    Object.entries(animMap).forEach(([animKey, list]) => {
+      if (!Array.isArray(list)) return;
+      loadedFighterSprites[charKey][animKey] = list.map((src) => {
+        const img = new Image();
+        img.src = src;
+        return img;
+      });
+    });
+  });
+}
+preloadFighterSprites();
+
+function getIdleSpriteFrame(charKey, animTick = 0, fps = 8) {
+  const charSprites = loadedFighterSprites[charKey];
+  const frames = charSprites && charSprites.idle;
+  if (!frames || !frames.length) return null;
+  const frameDurationTicks = Math.max(1, 60 / fps);
+  const idx = Math.floor(animTick / frameDurationTicks) % frames.length;
+  const img = frames[idx];
+  if (!img || !img.complete || img.naturalWidth === 0) return null;
+  return img;
+}
+
 // --- ANIMACIÓN DE SPRITES DEL TÍTULO EN MENÚ (PLAY ONCE Y ESTÁTICO EN EL ÚLTIMO FRAME) ---
 const TITLE_SPRITES = [
   "imagenes/titulo/sprite_0002.png",
@@ -564,7 +607,7 @@ function playSfx(type) {
     osc.frequency.setValueAtTime(cfg[1], now);
     osc.frequency.exponentialRampToValueAtTime(cfg[2], now + cfg[3]);
     gain.gain.setValueAtTime(cfg[4], now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + cfg[3]);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + cfg[3] + 0.01);
     osc.start(now);
     osc.stop(now + cfg[3] + 0.01);
   } catch (_) {}
@@ -1011,7 +1054,7 @@ function closeLeaderboard() {
   document.getElementById('leaderboard-modal').classList.add('hidden');
 }
 
-// --- SPRITE DE LUCHADOR ---
+// --- SPRITE DE LUCHADOR (IDLE SPRITES + MAQUETA FALLBACK) ---
 function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = {}) {
   if (!targetCtx) return;
   const gfx = getGfx();
@@ -1023,6 +1066,7 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
     isDashing = false,
     isKnockedDown = false,
     isVictoryPose = false,
+    isAttacking = false,
     animTick = 0
   } = options;
 
@@ -1033,6 +1077,35 @@ function drawCharacterMaqueta(targetCtx, charKey, x, y, w, h, facing, options = 
       targetCtx.beginPath();
       targetCtx.ellipse(x + w / 2, options.groundY + 2, w * 0.56, 7, 0, 0, Math.PI * 2);
       targetCtx.fill();
+    }
+
+    const useIdleSprite =
+      !isKnockedDown &&
+      !isVictoryPose &&
+      !isBlocking &&
+      !isCrouching &&
+      !isDashing &&
+      !isAttacking &&
+      hitstun <= 0;
+
+    const idleImg = useIdleSprite ? getIdleSpriteFrame(charKey, animTick, 8) : null;
+    if (idleImg) {
+      const baseFacing = FIGHTER_SPRITE_PATHS[charKey]?.baseFacing || -1;
+      const shouldFlip = facing !== baseFacing;
+      const anchorBottomY = options.groundY || (y + h);
+      const drawH = Math.max(h * 1.16, 128);
+      const ratio = idleImg.naturalWidth / idleImg.naturalHeight || 0.72;
+      const drawW = drawH * ratio;
+      const centerX = x + w / 2;
+
+      targetCtx.save();
+      targetCtx.translate(centerX, anchorBottomY);
+      if (shouldFlip) {
+        targetCtx.scale(-1, 1);
+      }
+      targetCtx.drawImage(idleImg, -drawW / 2, -drawH, drawW, drawH);
+      targetCtx.restore();
+      return;
     }
 
     if (isKnockedDown) {
@@ -1236,7 +1309,10 @@ function startPreviewLoop() {
         previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
         previewCtx.fillStyle = '#1f2937';
         previewCtx.fillRect(15, 148, 140, 4);
-        drawCharacterMaqueta(previewCtx, selectedP1Char, 58, 36, 54, 112, 1, { animTick: previewTick });
+        drawCharacterMaqueta(previewCtx, selectedP1Char, 58, 36, 54, 112, 1, {
+          animTick: previewTick,
+          groundY: 148
+        });
       } finally {
         previewCtx.restore();
       }
@@ -1247,7 +1323,10 @@ function startPreviewLoop() {
         previewCtxP2.clearRect(0, 0, previewCanvasP2.width, previewCanvasP2.height);
         previewCtxP2.fillStyle = '#1f2937';
         previewCtxP2.fillRect(15, 148, 140, 4);
-        drawCharacterMaqueta(previewCtxP2, selectedP2Char, 58, 36, 54, 112, -1, { animTick: previewTick });
+        drawCharacterMaqueta(previewCtxP2, selectedP2Char, 58, 36, 54, 112, -1, {
+          animTick: previewTick,
+          groundY: 148
+        });
       } finally {
         previewCtxP2.restore();
       }
@@ -1887,6 +1966,7 @@ class Fighter {
       isDashing: this.isDashing,
       isKnockedDown: this.isKnockedDown,
       isVictoryPose: this.isVictoryPose,
+      isAttacking: this.attackBox.active,
       animTick: this.animTick,
       groundY: GROUND_Y
     });
