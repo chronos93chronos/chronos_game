@@ -38,7 +38,7 @@ const GROUND_Y = 410;
 const MEGA_MIN_ENERGY = 70;
 const FRAME_MS = 1000 / 60;
 
-// --- ANIMACIÓN DE SPRITES DEL TÍTULO EN MENÚ ---
+// --- ANIMACIÓN DE SPRITES DEL TÍTULO EN MENÚ (PLAY ONCE Y ESTÁTICO EN EL ÚLTIMO FRAME) ---
 const TITLE_SPRITES = [
   "imagenes/titulo/sprite_0002.png",
   "imagenes/titulo/sprite_0003.png",
@@ -72,7 +72,7 @@ function stopTitleAnimation() {
   }
 }
 
-function startTitleAnimation(fps = 12) {
+function startTitleAnimation(fps = 7) {
   stopTitleAnimation();
   const menuEl = document.getElementById('menu-screen');
   if (!menuEl || menuEl.classList.contains('hidden')) return;
@@ -90,8 +90,15 @@ function startTitleAnimation(fps = 12) {
       stopTitleAnimation();
       return;
     }
-    titleFrameIndex = (titleFrameIndex + 1) % TITLE_SPRITES.length;
-    imgEl.src = TITLE_SPRITES[titleFrameIndex];
+
+    if (titleFrameIndex < TITLE_SPRITES.length - 1) {
+      titleFrameIndex++;
+      imgEl.src = TITLE_SPRITES[titleFrameIndex];
+    }
+
+    if (titleFrameIndex >= TITLE_SPRITES.length - 1) {
+      stopTitleAnimation();
+    }
   }, intervalMs);
 }
 
@@ -325,7 +332,7 @@ function startMenuBgLoop() {
   applyCanvasRenderScale();
   resizeMenuBgCanvas();
   preloadTitleSprites();
-  startTitleAnimation(12);
+  startTitleAnimation(7);
   lastMenuBgTime = performance.now();
 
   function tickMenuBg(now) {
@@ -1133,7 +1140,7 @@ function cancelSelection() {
     onlineRoomRef = null;
   }
   document.getElementById('menu-screen').classList.remove('hidden');
-  startTitleAnimation(12);
+  startTitleAnimation(7);
 }
 
 function renderRoster() {
@@ -2325,7 +2332,7 @@ function returnToMenu() {
   document.getElementById('select-screen')?.classList.add('hidden');
   document.getElementById('menu-screen')?.classList.remove('hidden');
   resizeMenuBgCanvas();
-  startTitleAnimation(12);
+  startTitleAnimation(7);
 }
 
 function syncHud() {
